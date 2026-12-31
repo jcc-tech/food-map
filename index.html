@@ -107,13 +107,16 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 .food-info h3{font-size:15px;margin:14px 0 4px}.food-photo{width:100%;max-height:200px;object-fit:cover;border-radius:12px}.menu-prices{list-style:none;padding:0;margin:0}.menu-prices li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.hours-text{white-space:pre-line}.extra-editor{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}.extra-editor summary{cursor:pointer;color:var(--teal-d);font-weight:700}.extra-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:8px}textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+
+.food-dialog{border:1px solid var(--line);border-radius:16px;width:min(520px,calc(100% - 24px));max-height:88dvh;padding:20px;color:var(--ink);overflow:auto}.food-dialog::backdrop{background:#14263d88}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-head h2{margin:0;font-size:21px}.food-dialog label{display:block;margin:10px 0}.food-dialog .check{display:flex;align-items:center;gap:10px}.check input{width:20px;min-height:20px;accent-color:var(--teal)}.food-dialog select[multiple]{padding:8px}.personal-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}.personal-row button{white-space:normal}.detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.detail-actions button{flex:1}
 </style>
 </head>
 <body>
 <header>
   <h1>今天吃什麼？<small>每人預算美食地圖・東海商圈</small></h1>
   <input id="q" type="search" placeholder="搜尋店名、類別、路名" aria-label="搜尋店家">
-  <button id="dice">骰一下</button>
+  <button id="dice">智慧選餐</button>
+  <button id="personal">我的清單</button>
   <button id="openEdit">團隊編輯</button>
 </header>
 <div id="bar">
@@ -136,6 +139,20 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
   </section>
 </main>
 
+<dialog id="smart-panel" class="food-dialog">
+  <form id="smart-form">
+  <div class="dialog-head"><h2>智慧選餐</h2><button type="button" data-dialog-close>關閉</button></div>
+  <p>使用目前搜尋、餐點分類及預算，額外考慮你的偏好。</p>
+  <label>避開最近幾天吃過的店 <select id="smart-days"><option value="0">不限制</option><option value="3">3 天</option><option value="7">7 天</option><option value="14">14 天</option></select></label>
+  <label>偏好的餐點（可多選；未選代表全部）<select id="smart-types" multiple size="5"></select></label>
+  <label class="check"><input id="smart-real" type="checkbox">只使用非示範價格</label>
+  <label class="check"><input id="smart-open" type="checkbox">只選已登錄且目前營業的店</label>
+  <label class="check"><input id="smart-fav" type="checkbox">只選收藏的店</label>
+  <label class="check"><input id="smart-repeat" type="checkbox">避免本輪已推薦過的店</label>
+  <button type="button" id="smart-reset">重置本輪推薦紀錄</button>
+  <p id="smart-result" role="status"></p><button class="go" type="submit">幫我決定</button>
+  </form></dialog>
+<dialog id="personal-panel" class="food-dialog"><div class="dialog-head"><h2>我的清單</h2><button data-dialog-close>關閉</button></div><p>收藏及用餐紀錄僅保存在本裝置。</p><h3>收藏</h3><div id="favorites-list"></div><h3>用餐紀錄</h3><div id="history-list"></div></dialog>
 <section id="edit" role="dialog" aria-modal="true" aria-label="團隊編輯" hidden>
   <div class="head"><h2>團隊編輯</h2><button id="closeEdit">回到地圖</button></div>
   <div id="tools">
@@ -153,6 +170,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 <!-- 團隊填好的資料。檔案還不存在時，會使用下面內建的 37 家店。 -->
 <script src="stores.js"></script>
 <script src="food-data.js"></script>
+<script src="smart.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script>
 {
@@ -319,6 +337,14 @@ const drawTip = () => {
   t.innerHTML = h; t.hidden = !h;
 };
 let open = false;
+const keyOf=FoodSmart.key;
+let favorites=store.get('foodmap-favorites',[]), history=store.get('foodmap-history',[]);
+let prefs=Object.assign({days:3,types:[],realOnly:true,openOnly:false,favoritesOnly:false,avoidRecommended:true},store.get('foodmap-prefs',{}));
+let recommended=[];
+const persistPersonal=()=>{const saved=[store.set('foodmap-favorites',favorites),store.set('foodmap-history',history),store.set('foodmap-prefs',prefs)];if(saved.includes(false))alert('無法在本裝置儲存偏好或紀錄。')};
+const toggleFav=s=>{const k=keyOf(s);favorites=favorites.includes(k)?favorites.filter(x=>x!==k):[...favorites,k];persistPersonal();drawDetail();};
+const logMeal=s=>{history=[{key:keyOf(s),at:Date.now()},...history].slice(0,500);persistPersonal();drawDetail();};
+
 const drawDetail = () => {
   const s = stores[sel], d = $('detail');
   d.hidden = !open || !s || !!placing;
@@ -338,6 +364,7 @@ const drawDetail = () => {
   <p class="hours-text">${esc(FoodData.formatHours(s.hours) || '尚未確認')}</p>
   <h3>學生優惠</h3><p>${esc(s.discount || '尚未確認')}</p>
   <p>資料最後確認：${esc(s.verifiedAt || '尚未確認')}</p></section>
+  <div class="detail-actions"><button data-act="favorite" aria-pressed="${favorites.includes(keyOf(s))}">${favorites.includes(keyOf(s))?'移除收藏':'♡ 收藏'}</button><button data-act="meal">記錄已用餐</button></div>
   <div class="acts">${goBtn(s)}<button data-act="dice">換一家</button></div>`;
 };
 let quiet = 0;
@@ -349,16 +376,27 @@ const select = (id, o = {}) => {
   const s = stores[id]; if (map && s?.lat != null) map.panTo([s.lat, s.lng]);
 };
 const dice = () => {
-  const pool = shown().filter(s => status(s) === 'ok');   // 只抽有價格、且符合預算與目前篩選的店
-  if (!pool.length) {
-    $('count').textContent = stores.some(s => s.price != null) ? '沒有符合的店可抽，放寬預算試試' : '還沒有店家填價格，暫時不能抽';
-    return;
-  }
-  const other = pool.length > 1 ? pool.filter(s => s.id !== sel) : pool;
-  document.body.classList.remove('full'); $('all').textContent = '看全部';
-  select(other[Math.floor(Math.random() * other.length)].id, { scroll:true, open:true });
+ const chosen=FoodSmart.choose(shown(),{...prefs,budget,favorites,recommended,openLabel:FoodData.openLabel},history,stores[sel]?keyOf(stores[sel]):null);
+ if(!chosen){$('smart-result').textContent='沒有符合條件的店。可調整預算、偏好、示範價格限制或重置本輪紀錄。';if(!$('smart-panel').open)$('smart-panel').showModal();return;}
+ recommended.push(keyOf(chosen)); $('smart-panel').close();
+ document.body.classList.remove('full');$('all').textContent='看全部';select(chosen.id,{scroll:true,open:true});
 };
-
+const showSmart=()=>{
+ $('smart-days').value=String(prefs.days);
+ $('smart-types').innerHTML=[...new Set(stores.map(s=>s.type))].sort().map(t=>`<option value="${esc(t)}"${prefs.types.includes(t)?' selected':''}>${esc(t)}</option>`).join('');
+ for(const [id,k] of [['smart-real','realOnly'],['smart-open','openOnly'],['smart-fav','favoritesOnly'],['smart-repeat','avoidRecommended']])$(id).checked=prefs[k];
+ $('smart-result').textContent='';$('smart-panel').showModal();
+};
+$('smart-form').addEventListener('submit',e=>{e.preventDefault();prefs={days:+$('smart-days').value,types:[...$('smart-types').selectedOptions].map(o=>o.value),realOnly:$('smart-real').checked,openOnly:$('smart-open').checked,favoritesOnly:$('smart-fav').checked,avoidRecommended:$('smart-repeat').checked};persistPersonal();dice()});
+$('smart-reset').onclick=()=>{recommended=[];$('smart-result').textContent='本輪推薦紀錄已清空。'};
+document.querySelectorAll('[data-dialog-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+const drawPersonal=()=>{
+ const byKey=k=>stores.find(s=>keyOf(s)===k);
+ $('favorites-list').innerHTML=favorites.map(k=>{const s=byKey(k);return s?`<div class="personal-row"><button data-show="${s.id}">${esc(s.name)}</button><button data-unfav="${s.id}">移除</button></div>`:''}).join('')||'<p>尚未收藏店家</p>';
+ $('history-list').innerHTML=history.map((h,i)=>{const s=byKey(h.key);return `<div class="personal-row"><span>${esc(s?.name||'未列在目前地圖的店家')}<br><small>${esc(new Date(h.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}))}</small></span><button data-remove-meal="${i}">刪除</button></div>`}).join('')||'<p>尚未記錄用餐</p>';
+};
+$('personal').onclick=()=>{drawPersonal();$('personal-panel').showModal()};
+$('personal-panel').addEventListener('click',e=>{const d=e.target.dataset;if(d.show!==undefined){$('personal-panel').close();document.body.classList.remove('full');$('all').textContent='看全部';select(+d.show,{scroll:true,open:true})}if(d.unfav!==undefined){toggleFav(stores[+d.unfav]);drawPersonal()}if(d.removeMeal!==undefined){history.splice(+d.removeMeal,1);persistPersonal();drawPersonal()}});
 /* ---------- 6. 操作 ---------- */
 $('group').innerHTML = '<option value="">全部類型</option>' + Object.keys(GROUPS).map(g => `<option>${g}</option>`).join('');
 const setBudget = v => { budget = v; store.set('foodmap-budget', v); render() };
@@ -366,7 +404,7 @@ $('bar').addEventListener('click', e => { const b = e.target.closest('[data-b]')
 $('custom').addEventListener('input', e => setBudget(validPrice(e.target.value) || 0));
 $('q').addEventListener('input', render);
 $('group').addEventListener('change', render);
-$('dice').addEventListener('click', dice);
+$('dice').addEventListener('click', showSmart);
 $('all').addEventListener('click', () => { $('all').textContent = document.body.classList.toggle('full') ? '看地圖' : '看全部' });
 $('list').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c || e.target.closest('a')) return;
@@ -387,10 +425,12 @@ $('wrap').addEventListener('click', e => {
   const a = e.target.closest('[data-act]')?.dataset.act;
   if (a === 'close') { open = false; drawDetail() }
   if (a === 'dice') dice();
+  if (a === 'favorite' && stores[sel]) toggleFav(stores[sel]);
+  if (a === 'meal' && stores[sel]) {logMeal(stores[sel]); const b=$('detail').querySelector('[data-act=meal]');b.textContent='已記錄';b.disabled=true;}
   if (a === 'edit') openEdit();
   if (a === 'cancel') { placing = null; openEdit() }
 });
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('edit').hidden) closeEdit(); else { open = false; drawDetail() } });
+addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (!$('edit').hidden) closeEdit(); else { open = false; drawDetail() } });
 $('me').addEventListener('click', () => {
   const b = $('me'), fail = () => { b.textContent = '無法取得位置'; setTimeout(() => b.textContent = '我的位置', 2500) };
   if (!navigator.geolocation) return fail();
