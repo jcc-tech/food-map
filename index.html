@@ -109,7 +109,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 .food-info h3{font-size:15px;margin:14px 0 4px}.food-photo{width:100%;max-height:200px;object-fit:cover;border-radius:12px}.menu-prices{list-style:none;padding:0;margin:0}.menu-prices li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.hours-text{white-space:pre-line}.extra-editor{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}.extra-editor summary{cursor:pointer;color:var(--teal-d);font-weight:700}.extra-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:8px}textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
 
 .food-dialog{border:1px solid var(--line);border-radius:16px;width:min(520px,calc(100% - 24px));max-height:88dvh;padding:20px;color:var(--ink);overflow:auto}.food-dialog::backdrop{background:#14263d88}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-head h2{margin:0;font-size:21px}.food-dialog label{display:block;margin:10px 0}.food-dialog .check{display:flex;align-items:center;gap:10px}.check input{width:20px;min-height:20px;accent-color:var(--teal)}.food-dialog select[multiple]{padding:8px}.personal-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}.personal-row button{white-space:normal}.detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.detail-actions button{flex:1}
-</style>
+ .cloud-json{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--bg);padding:8px}.food-dialog .personal-row[open]{display:block}#cloud-member h3{margin-top:22px}#cloud-member button{white-space:normal} </style>
 </head>
 <body>
 <header>
@@ -117,7 +117,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
   <input id="q" type="search" placeholder="搜尋店名、類別、路名" aria-label="搜尋店家">
   <button id="dice">智慧選餐</button>
   <button id="personal">我的清單</button>
-  <button id="openEdit">團隊編輯</button>
+  <button id="openEdit">團隊編輯</button><button id="community">社群</button>
 </header>
 <div id="bar">
   <b>每人預算</b>
@@ -139,6 +139,23 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
   </section>
 </main>
 
+<dialog id="community-panel" class="food-dialog">
+  <div class="dialog-head"><h2>團隊與社群</h2><button data-dialog-close>關閉</button></div>
+  <p id="cloud-status" role="status"></p>
+  <form id="cloud-auth" hidden><label>Email<input type="email" id="cloud-email" required autocomplete="email"></label><label>密碼<input type="password" id="cloud-password" required minlength="8" autocomplete="current-password"></label><div class="detail-actions"><button type="submit">登入</button><button type="button" id="cloud-signup">註冊</button></div></form>
+  <div id="cloud-member" hidden>
+  <div class="personal-row"><span id="cloud-role"></span><button id="cloud-logout">登出</button></div>
+  <h3>店家資料投稿</h3><p>先在團隊編輯儲存草稿，再選店投稿；也可以新增店家。審核通過後才會公開。</p>
+  <form id="cloud-submit"><label>選擇店家<select id="cloud-store"></select></label>
+    <div id="cloud-new" hidden><label>店名<input id="new-name" maxlength="100"></label><label>地址<input id="new-addr" maxlength="200"></label><label>類型<input id="new-type" maxlength="60"></label></div>
+    <button class="go" type="submit">送出審核</button></form>
+  <h3>投稿紀錄／審核</h3><div id="cloud-submissions"></div>
+  <section id="cloud-audit-section" hidden><h3>修改紀錄</h3><div id="cloud-audit"></div></section>
+  <h3>多人選餐投票</h3><p>投票室對已登入的成員公開；每人一票，可改投。分享網址即可邀請同學。</p>
+  <form id="room-form"><label>投票主題<input id="room-title" maxlength="100" required placeholder="例如：今天午餐"></label><label>候選店家（選 2–10 間）<select id="room-options" multiple size="5" required></select></label><button type="submit">建立投票</button></form>
+  <label>選擇投票室<select id="room-list"></select></label><div id="room-votes"></div><button id="room-share" hidden>複製投票連結</button>
+  <button id="cloud-refresh">重新整理社群資料</button></div>
+</dialog>
 <dialog id="smart-panel" class="food-dialog">
   <form id="smart-form">
   <div class="dialog-head"><h2>智慧選餐</h2><button type="button" data-dialog-close>關閉</button></div>
@@ -171,6 +188,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 <script src="stores.js"></script>
 <script src="food-data.js"></script>
 <script src="smart.js"></script>
+<script src="cloud-config.js"></script>
+<script src="cloud.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script>
 {
@@ -249,15 +268,19 @@ const builtIn = CSV.split('\n').map((l, i) => {
   return { name, addr, type, price, source: price ? '示範' : '', demo:true, approx:true,
     lat:+(CENTER[0] + m * Math.sin(a) / 111000).toFixed(6), lng:+(CENTER[1] + m * Math.cos(a) / 101300).toFixed(6) };
 });
-const base = (Array.isArray(window.STORES) ? window.STORES : builtIn).map(clean);
+const originalBase = (Array.isArray(window.STORES) ? window.STORES : builtIn).map(clean);
+let base = originalBase.slice();
 let draft = store.get('foodmap-draft', {});
+// Migrate legacy name-keyed drafts without losing saved work.
+for(const s of originalBase){const k=FoodSmart.key(s);if(Object.hasOwn(draft,s.name)&&!Object.hasOwn(draft,k)){draft[k]=draft[s.name];delete draft[s.name];}}
+store.set('foodmap-draft',draft);
 let stores = [];
-const build = () => { stores = base.map((s, id) => ({ ...clean({ ...s, ...(draft[s.name] || {}) }), id })) };
+const build = () => { stores = base.map((s, id) => ({ ...clean({ ...s, ...(draft[FoodSmart.key(s)] || {}) }), id })) };
 const change = (s, patch) => {
   Object.assign(s, patch);
   const b = base[s.id], d = {};
   for (const k of FIELDS) if (JSON.stringify(s[k]) !== JSON.stringify(b[k])) d[k] = s[k];
-  if (Object.keys(d).length) draft[s.name] = d; else delete draft[s.name];
+  if (Object.keys(d).length) draft[FoodSmart.key(s)] = d; else delete draft[FoodSmart.key(s)];
   if (!store.set('foodmap-draft', draft)) say('這個瀏覽器無法儲存草稿，離開前請先下載 stores.js。');
 };
 build();
@@ -533,7 +556,7 @@ $('file').addEventListener('change', async e => {
   try {
     const t = await f.text(), data = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1)); let n = 0;
     for (const raw of data) {
-      const r = clean(raw), s = stores.find(x => x.name === r.name); if (!s) continue;
+      const r = clean(raw), s = stores.find(x => FoodSmart.key(x) === FoodSmart.key(r)); if (!s) continue;
       const p = {};                                 // 只補上我還沒填的欄位，不覆蓋自己的內容
       if ((s.price == null || fake(s)) && r.price != null && !fake(r)) Object.assign(p, { price:r.price, source:r.source, date:r.date });
       for (const k of ['time','note','photo','discount','verifiedAt']) if (!s[k] && r[k]) p[k] = r[k];
@@ -558,7 +581,72 @@ $('reset').addEventListener('click', () => {
 });
 addEventListener('storage', e => { if (e.key === 'foodmap-draft') { draft = store.get('foodmap-draft', {}); build(); render() } });
 
+/* ---------- 8. 雲端團隊與社群 ---------- */
+const cloud=FoodCloud;let cloudUser=null,cloudRole='member',cloudRevision=new Map(),rooms=[];
+const cloudStatus=t=>$('cloud-status').textContent=t;
+const cloudRun=async fn=>{try{await fn()}catch(e){cloudStatus(e.message||'操作失敗，請稍後再試。')}};
+const refreshPublic=async()=>{
+ if(!cloud.enabled)return;
+ const rows=await cloud.query('food_stores','select=store_key,data,revision');
+ const merged=new Map(originalBase.map(s=>[keyOf(s),s]));
+ cloudRevision=new Map();
+ for(const r of rows){const s=clean(r.data);merged.set(keyOf(s),s);cloudRevision.set(keyOf(s),r.revision)}
+ base=[...merged.values()];build();render();fit();if(!$('edit').hidden)drawRows();
+};
+const drawCloudStores=()=>{
+ const opts=stores.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+ $('cloud-store').innerHTML='<option value="new">新增店家</option>'+opts;
+ $('cloud-new').hidden=false;$('room-options').innerHTML=opts;
+};
+$('cloud-store').onchange=()=>$('cloud-new').hidden=$('cloud-store').value!=='new';
+const refreshRoom=async()=>{
+ const room=rooms.find(r=>r.id===$('room-list').value);$('room-share').hidden=!room;
+ if(!room){$('room-votes').textContent='尚無投票室';return}
+ const tally=await cloud.rpc('food_tally',{room:room.id});
+ $('room-votes').innerHTML=room.options.map((o,i)=>{const v=tally.find(x=>x.choice===i);return `<div class="personal-row"><span>${esc(o.name||'候選店家')} · ${v?.total||0} 票</span><button data-vote="${i}" aria-pressed="${!!v?.mine}">${v?.mine?'已投票':'投票'}</button></div>`}).join('');
+};
+const refreshCommunity=async()=>{
+ const logged=!!cloudUser;$('cloud-auth').hidden=!cloud.enabled||logged;$('cloud-member').hidden=!logged;
+ if(!logged)return;
+ cloudRole=await cloud.rpc('food_role');
+ $('cloud-role').textContent=({admin:'管理員',editor:'編輯者',member:'一般成員'})[cloudRole]||'一般成員';
+ const moderate=['admin','editor'].includes(cloudRole);
+ const subs=await cloud.query('food_submissions','select=id,data,status,created_at,expected_revision&order=created_at.desc&limit=60');
+ $('cloud-submissions').innerHTML=subs.map(r=>`<details class="personal-row"><summary>${esc(r.data.name)} · ${({pending:'待審核',approved:'已通過',rejected:'已拒絕'})[r.status]}</summary><pre class="cloud-json">${esc(JSON.stringify(r.data,null,2))}</pre>${moderate&&r.status==='pending'?`<div class="detail-actions"><button data-review="${esc(r.id)}" data-approve="true">通過</button><button data-review="${esc(r.id)}" data-approve="false">拒絕</button></div>`:''}</details>`).join('')||'<p>尚無投稿</p>';
+ $('cloud-audit-section').hidden=!moderate;
+ if(moderate){const audits=await cloud.query('food_audit','select=store_key,actor,before_data,after_data,created_at&order=created_at.desc&limit=50');
+ $('cloud-audit').innerHTML=audits.map(a=>`<details><summary>${esc(a.after_data.name)} · ${esc(new Date(a.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}))}</summary><pre class="cloud-json">${esc(JSON.stringify({actor:a.actor,before:a.before_data,after:a.after_data},null,2))}</pre></details>`).join('')||'<p>尚無修改</p>'}
+ const prev=$('room-list').value;
+ rooms=await cloud.query('food_rooms','select=id,title,options&order=created_at.desc&limit=100');
+ const invited=new URL(location.href).searchParams.get('room');if(invited&&/^[0-9a-f-]{36}$/i.test(invited)&&!rooms.some(r=>r.id===invited)){const result=await cloud.query('food_rooms','select=id,title,options&id=eq.'+encodeURIComponent(invited));rooms.push(...result)}
+ $('room-list').innerHTML=rooms.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('');
+ if(rooms.some(r=>r.id===(prev||invited)))$('room-list').value=prev||invited;await refreshRoom();
+};
+$('community').onclick=()=>cloudRun(async()=>{
+ $('community-panel').showModal();
+ if(!cloud.enabled){cloudStatus('雲端尚未部署。仍可用本機團隊編輯、收藏及智慧選餐。');return}
+ cloudStatus('連線中…');cloudUser=await cloud.restore();await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus(cloudUser?'已登入':'請登入或註冊');
+});
+$('cloud-auth').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{cloudUser=await cloud.login($('cloud-email').value,$('cloud-password').value);$('cloud-password').value='';await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus('已登入')})};
+$('cloud-signup').onclick=()=>cloudRun(async()=>{if(!$('cloud-auth').reportValidity())return;await cloud.signup($('cloud-email').value,$('cloud-password').value);$('cloud-password').value='';cloudUser=await cloud.restore();await refreshCommunity();cloudStatus(cloudUser?'已註冊並登入':'已送出註冊，請確認 Email 後再登入')});
+$('cloud-logout').onclick=()=>cloudRun(async()=>{try{await cloud.logout()}finally{cloudUser=null;await refreshCommunity();cloudStatus('已登出')}});
+$('cloud-submit').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{
+ const isNew=$('cloud-store').value==='new';let s=isNew?clean({name:$('new-name').value.trim(),addr:$('new-addr').value.trim(),type:$('new-type').value.trim()}):clean(stores[+$('cloud-store').value]);
+ if(!s.name||!s.addr||!s.type)throw Error('請填店名、地址和類型');
+ if(isNew&&stores.some(x=>keyOf(x)===keyOf(s)))throw Error('此店已存在，請選既有店家');
+ if(s.source==='示範'){s.price=null;s.source='';s.date=''}if(s.demo){s.lat=null;s.lng=null;s.demo=false;s.approx=false}
+ await cloud.insert('food_submissions',{store_key:keyOf(s),data:s,expected_revision:cloudRevision.get(keyOf(s))||0});
+ await refreshCommunity();cloudStatus('投稿已送出，等待審核');
+})};
+$('cloud-submissions').onclick=e=>{const d=e.target.dataset;if(d.review)cloudRun(async()=>{if(!confirm(d.approve==='true'?'確認公開此筆資料？':'確認拒絕此筆投稿？'))return;await cloud.rpc('food_review',{submission:d.review,approve:d.approve==='true'});await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus('審核完成')})};
+$('room-form').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{const options=[...$('room-options').selectedOptions].map(o=>{const s=stores[+o.value];return {key:keyOf(s),name:s.name}});if(options.length<2||options.length>10)throw Error('請選擇 2–10 間店家');const [room]=await cloud.insert('food_rooms',{title:$('room-title').value.trim(),options});await refreshCommunity();$('room-list').value=room.id;await refreshRoom();cloudStatus('投票室已建立')})};
+$('room-list').onchange=()=>cloudRun(refreshRoom);
+$('room-votes').onclick=e=>{if(e.target.dataset.vote!==undefined)cloudRun(async()=>{await cloud.rpc('food_vote',{room:$('room-list').value,pick:+e.target.dataset.vote});await refreshRoom();cloudStatus('已投票')})};
+$('room-share').onclick=()=>cloudRun(async()=>{const u=new URL(location.href);u.searchParams.set('room',$('room-list').value);await navigator.clipboard.writeText(u.href);cloudStatus('已複製投票連結')});
+$('cloud-refresh').onclick=()=>cloudRun(async()=>{await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus('已更新')});
 render(); fit();
+if(cloud.enabled)cloudRun(refreshPublic);
+if(new URL(location.href).searchParams.has('room'))$('community').click();
 }
 </script>
 </body>
