@@ -41,5 +41,7 @@ async function rpc(fn,p={}){
  if(fn==='food_tally'){const votes=db.votes.filter(x=>x.room===p.room);return [...new Set(votes.map(x=>x.choice))].map(choice=>({choice,total:votes.filter(x=>x.choice===choice).length,mine:votes.some(x=>x.choice===choice&&x.user===user.id)}))}
  throw Error('未知操作');
 }
-root.FoodCloud={enabled:true,login,logout,restore:async()=>user,query,insert,rpc};
+function localPopularity(){const out={};for(const v of db.votes){const k=db.rooms.find(r=>r.id===v.room)?.options[v.choice]?.key;if(k)out[k]=(out[k]||0)+1}return out}
+root.FoodCloud={enabled:true,login,logout,restore:async()=>user,query,insert,rpc,localPopularity};
 })(globalThis);
+
