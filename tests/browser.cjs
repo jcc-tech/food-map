@@ -12,6 +12,10 @@ await p.locator('#openEdit').click();const row=p.locator('#rows .row').first();a
 await p.locator('#closeEdit').click();await p.locator('#q').fill('林記飯館');await p.locator('.card').first().waitFor();
 if(viewport.width<760)await p.locator('.card [data-more]').first().click();else await p.locator('.card').first().click();
 assert.match(await p.locator('#detail').innerText(),/測試餐點/);
-await p.locator('[data-act=close]').click();await p.locator('#community').click();assert.match(await p.locator('#cloud-status').innerText(),/尚未部署/);
-await p.locator('#community-panel [data-dialog-close]').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);await p.close();console.log('PASS',viewport);
+await p.locator('[data-act=close]').click();await p.locator('#community').click();await p.locator('#demo-name').waitFor();await p.locator('#demo-name').fill('測試成員');await p.locator('#demo-role').selectOption('member');await p.locator('#cloud-auth button[type=submit]').click();
+await p.locator('#cloud-member').waitFor();await p.locator('#new-name').fill('展示測試店');await p.locator('#new-addr').fill('測試路');await p.locator('#new-type').fill('便當');await p.locator('#cloud-submit button').click();await p.locator('#cloud-submissions summary').filter({hasText:'展示測試店'}).waitFor();
+await p.locator('#room-title').fill('今天吃什麼');await p.locator('#room-options').selectOption(['0','1']);await p.locator('#room-form button').click();await p.locator('[data-vote="0"]').click();await p.locator('[data-vote="0"][aria-pressed=true]').waitFor();
+await p.locator('#cloud-logout').click();await p.locator('#demo-name').fill('測試管理員');await p.locator('#demo-role').selectOption('admin');await p.locator('#cloud-auth button[type=submit]').click();await p.locator('#cloud-submissions summary').filter({hasText:'展示測試店'}).click();p.once('dialog',d=>d.accept());await p.locator('[data-approve="true"]').click();await p.locator('#cloud-submissions summary').filter({hasText:'已通過'}).waitFor();
+await p.locator('[data-vote="1"]').click();await p.locator('[data-vote="1"][aria-pressed=true]').waitFor();
+await p.locator('#community-panel [data-dialog-close]').click();await p.locator('#theme').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('dark')),true);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);await p.close();console.log('PASS',viewport);
 }}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
