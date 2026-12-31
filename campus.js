@@ -5,6 +5,7 @@ const key=s=>JSON.stringify([s.name,s.addr]);
 const monthKey=(at=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).format(at);
 const dateKey=(at=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
 function category(type=''){
+ if(/飲料|咖啡/.test(type))return 9;
  if(/火鍋|麻辣/.test(type))return 2;
  if(/水餃/.test(type))return 7;
  if(/咖哩/.test(type))return 8;
@@ -15,9 +16,9 @@ function category(type=''){
  if(/素食|健康/.test(type))return 6;
  return 0;
 }
-const labels=['台式飯食','麵食','火鍋麻辣','日式料理','異國料理','牛排鐵板','健康素食','水餃','日式咖哩'];
+const labels=['台式飯食','麵食','火鍋麻辣','日式料理','異國料理','牛排鐵板','健康素食','水餃','日式咖哩','飲料咖啡'];
 function daily(rows,at=Date.now()){
- const list=rows.filter(s=>s.price!=null&&!['同類參考','品牌參考','歷史存檔'].includes(s.source)).slice().sort((a,b)=>key(a).localeCompare(key(b)));
+ const list=rows.filter(s=>s.type!=='飲料咖啡'&&s.price!=null&&!['同類參考','品牌參考','歷史存檔'].includes(s.source)).slice().sort((a,b)=>key(a).localeCompare(key(b)));
  let hash=0;for(const ch of dateKey(at))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
  return list.length?list[hash%list.length]:null;
 }
