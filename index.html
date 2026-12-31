@@ -270,7 +270,9 @@ const builtIn = CSV.split('\n').map((l, i) => {
 });
 const originalBase = (Array.isArray(window.STORES) ? window.STORES : builtIn).map(clean);
 let base = originalBase.slice();
+let cloudRevision=new Map();
 let draft = store.get('foodmap-draft', {});
+let draftRevisions = store.get('foodmap-draft-revisions', {});
 // Migrate legacy name-keyed drafts without losing saved work.
 for(const s of originalBase){const k=FoodSmart.key(s);if(Object.hasOwn(draft,s.name)&&!Object.hasOwn(draft,k)){draft[k]=draft[s.name];delete draft[s.name];}}
 store.set('foodmap-draft',draft);
@@ -280,7 +282,9 @@ const change = (s, patch) => {
   Object.assign(s, patch);
   const b = base[s.id], d = {};
   for (const k of FIELDS) if (JSON.stringify(s[k]) !== JSON.stringify(b[k])) d[k] = s[k];
-  if (Object.keys(d).length) draft[FoodSmart.key(s)] = d; else delete draft[FoodSmart.key(s)];
+  const key=FoodSmart.key(s);
+  if (Object.keys(d).length) {if(!Object.hasOwn(draft,key))draftRevisions[key]=cloudRevision.get(key)||0;draft[key]=d;} else {delete draft[key];delete draftRevisions[key];}
+  store.set('foodmap-draft-revisions',draftRevisions);
   if (!store.set('foodmap-draft', draft)) say('這個瀏覽器無法儲存草稿，離開前請先下載 stores.js。');
 };
 build();
@@ -577,12 +581,12 @@ $('noDemo').addEventListener('click', () => {
 let sure = 0;
 $('reset').addEventListener('click', () => {
   if (Date.now() - sure > 4000) { sure = Date.now(); return say('你填的內容也會一起清除，而且無法復原。4 秒內再按一次就會清除。') }
-  sure = 0; draft = {}; store.set('foodmap-draft', draft); build(); drawRows(); render(); say('草稿已清除。');
+  sure = 0; draft = {}; draftRevisions={};store.set('foodmap-draft-revisions',draftRevisions);store.set('foodmap-draft', draft); build(); drawRows(); render(); say('草稿已清除。');
 });
-addEventListener('storage', e => { if (e.key === 'foodmap-draft') { draft = store.get('foodmap-draft', {}); build(); render() } });
+addEventListener('storage', e => { if (e.key === 'foodmap-draft') { draft = store.get('foodmap-draft', {}); draftRevisions=store.get('foodmap-draft-revisions',{});build(); render() } });
 
 /* ---------- 8. 雲端團隊與社群 ---------- */
-const cloud=FoodCloud;let cloudUser=null,cloudRole='member',cloudRevision=new Map(),rooms=[];
+const cloud=FoodCloud;let cloudUser=null,cloudRole='member',rooms=[];
 const cloudStatus=t=>$('cloud-status').textContent=t;
 const cloudRun=async fn=>{try{await fn()}catch(e){cloudStatus(e.message||'操作失敗，請稍後再試。')}};
 const refreshPublic=async()=>{
@@ -603,7 +607,7 @@ const refreshRoom=async()=>{
  const room=rooms.find(r=>r.id===$('room-list').value);$('room-share').hidden=!room;
  if(!room){$('room-votes').textContent='尚無投票室';return}
  const tally=await cloud.rpc('food_tally',{room:room.id});
- $('room-votes').innerHTML=room.options.map((o,i)=>{const v=tally.find(x=>x.choice===i);return `<div class="personal-row"><span>${esc(o.name||'候選店家')} · ${v?.total||0} 票</span><button data-vote="${i}" aria-pressed="${!!v?.mine}">${v?.mine?'已投票':'投票'}</button></div>`}).join('');
+ $('room-votes').innerHTML=room.options.map((o,i)=>{const v=tally.find(x=>x.choice===i);return `<div class="personal-row"><span>${esc(o?.name||'候選店家')} · ${v?.total||0} 票</span><button data-vote="${i}" aria-pressed="${!!v?.mine}">${v?.mine?'已投票':'投票'}</button></div>`}).join('');
 };
 const refreshCommunity=async()=>{
  const logged=!!cloudUser;$('cloud-auth').hidden=!cloud.enabled||logged;$('cloud-member').hidden=!logged;
@@ -635,7 +639,9 @@ $('cloud-submit').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{
  if(!s.name||!s.addr||!s.type)throw Error('請填店名、地址和類型');
  if(isNew&&stores.some(x=>keyOf(x)===keyOf(s)))throw Error('此店已存在，請選既有店家');
  if(s.source==='示範'){s.price=null;s.source='';s.date=''}if(s.demo){s.lat=null;s.lng=null;s.demo=false;s.approx=false}
- await cloud.insert('food_submissions',{store_key:keyOf(s),data:s,expected_revision:cloudRevision.get(keyOf(s))||0});
+ const key=keyOf(s),revision=cloudRevision.get(key)||0,expected=Object.hasOwn(draft,key)?(draftRevisions[key]??0):revision;
+ if(expected!==revision)throw Error('本機草稿基於舊版本。請先匯出備份，再在團隊面板清除草稿，依最新資料重編。');
+ await cloud.insert('food_submissions',{store_key:key,data:s,expected_revision:expected});
  await refreshCommunity();cloudStatus('投稿已送出，等待審核');
 })};
 $('cloud-submissions').onclick=e=>{const d=e.target.dataset;if(d.review)cloudRun(async()=>{if(!confirm(d.approve==='true'?'確認公開此筆資料？':'確認拒絕此筆投稿？'))return;await cloud.rpc('food_review',{submission:d.review,approve:d.approve==='true'});await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus('審核完成')})};
