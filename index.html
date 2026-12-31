@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>東海食刻｜東海商圈美食地圖</title>
-<meta name="claude:search" content="東海商圈每人預算美食地圖網站。設定每人預算後，在地圖和列表上比較 37 家店的每人平均消費，可搜尋、篩選類型、骰子隨機抽店和開啟導航。深藍色標題列、綠色價格標記，內含標示清楚的示範價格與位置。">
+<meta name="claude:search" content="東海商圈每人預算美食地圖網站。設定每人預算後，在地圖和列表上比較 37 家店的單人餐點參考價格，可搜尋、篩選類型、骰子隨機抽店和開啟導航。深藍色標題列、綠色價格標記，價格附公開來源，地圖位置為示意。">
 <meta name="description" content="東海商圈每人預算美食地圖：設好預算，直接看附近哪家吃得起。">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
@@ -172,7 +172,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
   <p>使用目前搜尋、餐點分類及預算，額外考慮你的偏好。</p>
   <label>避開最近幾天吃過的店 <select id="smart-days"><option value="0">不限制</option><option value="3">3 天</option><option value="7">7 天</option><option value="14">14 天</option></select></label>
   <label>偏好的餐點（可多選；未選代表全部）<select id="smart-types" multiple size="5"></select></label>
-  <label class="check"><input id="smart-real" type="checkbox">只使用非示範價格</label>
+  <label class="check"><input id="smart-real" type="checkbox">只使用非示範價格（含外送、食記價）</label>
   <label class="check"><input id="smart-open" type="checkbox">只選已登錄且目前營業的店</label>
   <label class="check"><input id="smart-fav" type="checkbox">只選收藏的店</label>
   <label class="check"><input id="smart-repeat" type="checkbox">避免本輪已推薦過的店</label>
@@ -197,6 +197,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 <!-- 團隊填好的資料。檔案還不存在時，會使用下面內建的 37 家店。 -->
 <script src="stores.js"></script>
 <script src="food-data.js"></script>
+<script src="price-research.js"></script>
 <script src="smart.js"></script>
 <script src="campus.js"></script>
 <script src="demo-community.js"></script>
@@ -252,7 +253,7 @@ const GROUPS = {
 };
 const CENTER = [24.1812, 120.5915];              // 東海商圈，只用來決定地圖起始畫面
 const BOX = '120.575,24.195,120.606,24.168';     // 自動定位只接受這個範圍內的結果
-const FIELDS = ['price','source','date','time','note','lat','lng','approx','demo','photo','menu','hours','discount','verifiedAt'];   // demo：位置是模擬的
+const FIELDS = ['price','source','date','priceBasis','priceURL','time','note','lat','lng','approx','demo','photo','menu','hours','discount','verifiedAt'];   // demo：位置是模擬的
 
 /* ---------- 2. 讀取資料與草稿 ---------- */
 const $ = id => document.getElementById(id);
@@ -265,20 +266,20 @@ const validPrice = v => { const n = Number(v); return v !== '' && v != null && N
 const clean = s => {
   const o = { name:String(s.name || ''), addr:String(s.addr || ''), type:String(s.type || '') };
   o.price = validPrice(s.price);                 // 缺價格一律是 null，絕不當成 0 元
-  for (const k of ['source','date','time','note']) o[k] = String(s[k] || '');
+  for (const k of ['source','date','priceBasis','time','note']) o[k] = String(s[k] || '');
+  o.priceURL = FoodData.clean({photo:s.priceURL}).photo;
   const ok = Number.isFinite(s.lat) && Number.isFinite(s.lng);
   o.lat = ok ? s.lat : null; o.lng = ok ? s.lng : null; o.approx = ok && !!s.approx; o.demo = ok && !!s.demo;
   return Object.assign(o, FoodData.clean(s));
 };
-/* 示範資料：價格與位置都是模擬值，順序和上面的店家相同；null 用來示範「價位待確認」。 */
-const DEMO_PRICE = [85,80,95,150,100,90,160,130,95,85,90,190,210,180,110,150,120,85,170,220,260,140,180,170,160,200,190,150,175,165,155,230,240,280,250,null,null];
+/* 價格使用公開價目；未查到的保持 null。位置仍為示意。 */
 const builtIn = CSV.split('\n').map((l, i) => {
-  const [name, addr, type] = l.split(','), price = DEMO_PRICE[i];
+  const [name, addr, type] = l.split(',');
   const a = i * 2.4, m = 50 + 52 * Math.sqrt(i);   // 以商圈中心向外螺旋散開（公尺）
-  return { name, addr, type, price, source: price ? '示範' : '', demo:true, approx:true,
+  return { name, addr, type, ...FoodPrices.find(name,addr), demo:true, approx:true,
     lat:+(CENTER[0] + m * Math.sin(a) / 111000).toFixed(6), lng:+(CENTER[1] + m * Math.cos(a) / 101300).toFixed(6) };
 });
-const originalBase = (Array.isArray(window.STORES) ? window.STORES : builtIn).map(clean);
+const originalBase = (Array.isArray(window.STORES) ? window.STORES : builtIn).map(s=>clean(s.source==='示範'?{...s,...FoodPrices.find(s.name,s.addr)}:s));
 let base = originalBase.slice();
 let cloudRevision=new Map();
 let draft = store.get('foodmap-draft', {});
@@ -287,7 +288,7 @@ let draftRevisions = store.get('foodmap-draft-revisions', {});
 for(const s of originalBase){const k=FoodSmart.key(s);if(Object.hasOwn(draft,s.name)&&!Object.hasOwn(draft,k)){draft[k]=draft[s.name];delete draft[s.name];}}
 store.set('foodmap-draft',draft);
 let stores = [];
-const build = () => { stores = base.map((s, id) => ({ ...clean({ ...s, ...(draft[FoodSmart.key(s)] || {}) }), id })) };
+const build = () => { stores = base.map((s, id) => {const d={...(draft[FoodSmart.key(s)] || {})};if(d.source==='示範'){delete d.price;delete d.source;delete d.date;delete d.priceBasis;delete d.priceURL}if(Object.hasOwn(d,'price')&&d.price!==s.price&&!Object.hasOwn(d,'priceURL')){d.priceURL='';d.priceBasis='';if(!Object.hasOwn(d,'source'))d.source='';if(!Object.hasOwn(d,'date'))d.date=''}return {...clean({...s,...d}),id}}) };
 const change = (s, patch) => {
   Object.assign(s, patch);
   const b = base[s.id], d = {};
@@ -359,7 +360,7 @@ const priceTag = s => s.price == null ? '<span class="none">價位待確認</spa
 const foodIcon=s=>/火鍋|麻辣/.test(s.type)?"🍲":/麵|水餃/.test(s.type)?"🍜":/牛排|鐵板/.test(s.type)?"🥩":/日式|壽司/.test(s.type)?"🍣":/異國|披薩/.test(s.type)?"🍕":/素食|健康/.test(s.type)?"🥗":"🍚";
 const mealPhoto=(s,cls)=>s.photo?`<figure class="${cls} actual-photo"><img src="${esc(s.photo)}" alt="${esc(s.name)}店家照片" loading="lazy" referrerpolicy="no-referrer"></figure>`:`<figure class="${cls} category-photo food-photo-${FoodCampus.category(s.type)}" role="img" aria-label="餐點類型示意圖"><figcaption>示意圖</figcaption></figure>`;
 const card = s => `<article class="card ${status(s)}${s.id === sel ? ' on' : ''}" data-id="${s.id}" tabindex="0">
-  ${mealPhoto(s,"card-photo")}<div class="top"><h3>${esc(s.name)}${fake(s) ? '<span class="tag">示範</span>' : ''}</h3>${priceTag(s)}</div>
+  ${mealPhoto(s,"card-photo")}<div class="top"><h3>${esc(s.name)}${s.price!=null && s.source ? '<span class="tag">'+esc(s.source==='外送菜單'?'外送價':s.source==='食記'?'食記價':s.source)+'</span>' : ''}</h3>${priceTag(s)}</div>
   <p>${esc(s.type)}${status(s) === 'over' ? `・超出 $${s.price - budget}` : budget && s.price != null ? `・剩 $${budget - s.price}` : ''}${walk(s)}</p>
   <p>${esc(s.addr)}・${esc(FoodData.openLabel(s.hours))}</p><div class="act"><button data-more>看詳情</button>${goBtn(s)}</div></article>`;
 const render = () => {
@@ -396,14 +397,14 @@ const drawDetail = () => {
   if (d.hidden) return;
   const diff = budget - s.price;
   d.innerHTML = `<button class="x" data-act="close" aria-label="關閉">✕</button><h2>${esc(s.name)}</h2><p>${esc(s.type)}${walk(s)}</p>${mealPhoto(s,"detail-photo")}
-  <div class="box"><small>每人平均消費${fake(s) ? '（示範，非實際價格）' : ''}</small>${s.price == null ? '<strong style="font-size:24px">價位待確認</strong><small>這家店不參與預算篩選，也不會被骰到。</small>'
+  <div class="box"><small>單人餐點參考價${fake(s) ? '（示範，非實際價格）' : ''}</small>${s.price == null ? '<strong style="font-size:24px">價位待確認</strong><small>這家店不參與預算篩選，也不會被骰到。</small>'
     : `<strong>NT$${s.price}</strong>${budget ? `<div class="track${diff < 0 ? ' bad' : ''}"><i style="width:${Math.min(100, s.price / budget * 100)}%"></i></div><small>預算 ${budget}，${diff < 0 ? `超出 NT$${-diff}` : `還剩 NT$${diff}`}</small>` : ''}`}</div>
-  ${s.price != null && !fake(s) ? `<p>價格來源：${esc(s.source || '未註明')}${s.date ? `（${esc(s.date)}）` : ''}</p>` : ''}
+  ${s.price != null && !fake(s) ? `<p>價格來源：${esc(s.source || '未註明')}${s.date ? `（查閱 ${esc(s.date)}）` : ''}</p>${s.priceBasis? `<p>${esc(s.priceBasis)}</p>`:''}${s.priceURL? `<p><a class="price-source" href="${esc(s.priceURL)}" target="_blank" rel="noopener noreferrer">查看原始價格來源 ↗</a></p>`:''}` : ''}
   ${s.time ? `<p>推薦時段：${esc(s.time)}（僅供參考）</p>` : ''}${s.note ? `<p>團隊心得：${esc(s.note)}</p>` : ''}
   <p>地址：${esc(s.addr)}${hasNo(s) ? '' : '（缺門牌，出發前請先確認）'}</p>
   ${s.lat == null ? '<p>還沒標上地圖，導航會用店名和地址搜尋。</p>' : s.demo ? '<p>地圖位置是示範用的，導航會用真實店名和地址搜尋。</p>' : s.approx ? '<p>地圖上是約略位置。</p>' : ''}
   <section class="food-info">
-  <h3>菜單</h3>${s.menu.length ? '<ul class="menu-prices">' + s.menu.map(m => `<li><span>${esc(m.name)}</span><b>${m.price == null ? '待確認' : 'NT$' + m.price}</b></li>`).join('') + '</ul>' : '<p>尚未提供菜單</p>'}
+  <h3>查得餐點與價格</h3>${s.menu.length ? '<ul class="menu-prices">' + s.menu.map(m => `<li><span>${esc(m.name)}</span><b>${m.price == null ? '待確認' : 'NT$' + m.price}</b></li>`).join('') + '</ul>' : '<p>尚未提供菜單</p>'}
   <h3>營業時間 · ${esc(FoodData.openLabel(s.hours))}</h3>
   <p class="hours-text">${esc(FoodData.formatHours(s.hours) || '尚未確認')}</p>
   <h3>學生優惠</h3><p>${esc(s.discount || '尚未確認')}</p>
@@ -498,14 +499,14 @@ const posText = s => s.lat == null ? (hasNo(s) ? '未標位置' : '缺門牌') :
 const field = (s, k, label, extra) => `<label>${label}<input data-k="${k}" value="${esc(s[k])}" ${extra || ''}></label>`;
 const drawRows = () => {
   const p = stores.filter(s => s.price != null && !fake(s)).length, l = stores.filter(s => s.lat != null && !s.approx && !s.demo).length;
-  $('rows').innerHTML = `<p class="how"><b>真實價格 ${p}／${stores.length} 家，位置 ${l}／${stores.length} 家。</b> 內容會先存在這台裝置。全部填完後按「下載 stores.js」，和 index.html 放在同一個資料夾上傳，所有人就看得到。價格請依菜單或收據填寫。</p>` +
+  $('rows').innerHTML = `<p class="how"><b>已有參考價 ${p}／${stores.length} 家，位置 ${l}／${stores.length} 家。</b> 內容會先存在這台裝置。全部填完後按「下載 stores.js」，和 index.html 放在同一個資料夾上傳，所有人就看得到。價格請依菜單或收據填寫。</p>` +
   stores.map(s => `<div class="row" data-id="${s.id}"><div><b>${esc(s.name)}</b><span>${esc(s.type)}・${esc(s.addr)}</span></div>
-  ${field(s, 'price', '每人平均', 'type="number" inputmode="numeric" min="1" max="3000"')}
-  <label>價格來源<select data-k="source">${['','菜單','收據','示範'].map(o => `<option value="${o}"${o === s.source ? ' selected' : ''}>${o || '請選擇'}</option>`).join('')}</select></label>
+  ${field(s, 'price', '單人參考價', 'type="number" inputmode="numeric" min="1" max="3000"')}
+  <label>價格來源<select data-k="source">${['','菜單','收據','外送菜單','食記','網路價目','示範'].map(o => `<option value="${o}"${o === s.source ? ' selected' : ''}>${o || '請選擇'}</option>`).join('')}</select></label>
   ${field(s, 'date', '查價日期', 'type="date"')}${field(s, 'time', '推薦時段', 'maxlength="40"')}${field(s, 'note', '用餐心得', 'maxlength="200"')}
   <div><span class="pos${s.lat == null || s.approx ? ' bad' : ''}">${posText(s)}</span><button data-place style="width:100%">點地圖標</button></div>
   <details class="extra-editor"><summary>照片、菜單、營業時間、優惠</summary>
-  <div class="extra-grid">${field(s,'photo','照片網址（HTTPS）','type="url"')}
+  <div class="extra-grid">${field(s,'priceBasis','價格依據','maxlength="240"')}${field(s,'priceURL','價格來源網址（HTTPS）','type="url"')}${field(s,'photo','照片網址（HTTPS）','type="url"')}
   ${field(s,'discount','學生優惠','maxlength="300"')}${field(s,'verifiedAt','資料確認日期','type="date"')}
   <label>菜單（每行：餐點名稱 | 價格；未知可留空）<textarea data-k="menu" rows="3">${esc(s.menu.map(m=>m.name+' | '+(m.price ?? '')).join('\n'))}</textarea></label>
   <label>營業時間（每行：星期 1–7 | HH:MM-HH:MM；休息填 off；多時段分行）<textarea data-k="hours" rows="4">${esc(FoodData.formatHours(s.hours,true))}</textarea></label>
@@ -524,10 +525,10 @@ $('rows').addEventListener('change', e => {
     catch(err) { say(err.message); e.target.value = k==='menu' ? s.menu.map(m=>m.name+' | '+(m.price??'')).join('\n') : k==='hours' ? FoodData.formatHours(s.hours,true) : s[k]; }
     return;
   }
-  if (k !== 'price') { change(s, { [k]: e.target.value.trim() }); return say('已存成草稿。') }
+  if (k !== 'price') {const v=e.target.value.trim();if(k==='priceURL'&&v&&!FoodData.clean({photo:v}).photo){e.target.value=s.priceURL;return say('來源須為 HTTPS 網址')}change(s,{[k]:v,...(k==='source'&&v!==s.source?{priceBasis:'',priceURL:''}:{})});return say('已存成草稿。') }
   const v = e.target.value, n = validPrice(v);
   if ((v !== '' || e.target.validity.badInput) && n == null) { e.target.value = s.price ?? ''; return say('價格請填 1 到 3000 的整數。') }
-  change(s, { price:n, ...(fake(s) || n == null ? { source:'' } : {}) });   // 改了價格就不再算示範
+  change(s, { price:n, ...(n!==s.price?{source:'',priceBasis:'',priceURL:'',date:''}:{}) });   // 改了價格就不再算示範
   row.querySelector('[data-k=source]').value = s.source;
   if (n != null && !s.date) { const d = new Date(), z = x => String(x).padStart(2, '0'); change(s, { date:`${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}` }); row.querySelector('[data-k=date]').value = s.date }
   say('已存成草稿。');
@@ -585,7 +586,7 @@ $('file').addEventListener('change', async e => {
     for (const raw of data) {
       const r = clean(raw), s = stores.find(x => FoodSmart.key(x) === FoodSmart.key(r)); if (!s) continue;
       const p = {};                                 // 只補上我還沒填的欄位，不覆蓋自己的內容
-      if ((s.price == null || fake(s)) && r.price != null && !fake(r)) Object.assign(p, { price:r.price, source:r.source, date:r.date });
+      if ((s.price == null || fake(s)) && r.price != null && !fake(r)) Object.assign(p, { price:r.price, source:r.source, date:r.date, priceBasis:r.priceBasis, priceURL:r.priceURL });
       for (const k of ['time','note','photo','discount','verifiedAt']) if (!s[k] && r[k]) p[k] = r[k];
       for (const k of ['menu','hours']) if (!Object.keys(s[k]).length && Object.keys(r[k]).length) p[k]=r[k];
       if (r.lat != null && !r.demo && (s.lat == null || s.demo || s.approx && !r.approx)) Object.assign(p, { lat:r.lat, lng:r.lng, approx:r.approx, demo:false });
@@ -596,7 +597,7 @@ $('file').addEventListener('change', async e => {
 });
 $('noDemo').addEventListener('click', () => {
   for (const s of stores) {
-    if (fake(s)) change(s, { price:null, source:'', date:'' });
+    if (fake(s)) change(s, { ...FoodPrices.find(s.name,s.addr) });
     if (s.demo) change(s, { lat:null, lng:null, approx:false, demo:false });
   }
   drawRows(); render(); say('示範資料已移除，你們填的內容都還在。按「清除我的草稿」可以還原。');
@@ -660,7 +661,7 @@ $('cloud-submit').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{
  const isNew=$('cloud-store').value==='new';let s=isNew?clean({name:$('new-name').value.trim(),addr:$('new-addr').value.trim(),type:$('new-type').value.trim()}):clean(stores[+$('cloud-store').value]);
  if(!s.name||!s.addr||!s.type)throw Error('請填店名、地址和類型');
  if(isNew&&stores.some(x=>keyOf(x)===keyOf(s)))throw Error('此店已存在，請選既有店家');
- if(s.source==='示範'){s.price=null;s.source='';s.date=''}if(s.demo){s.lat=null;s.lng=null;s.demo=false;s.approx=false}
+ if(s.source==='示範'){Object.assign(s,FoodPrices.find(s.name,s.addr))}if(s.demo){s.lat=null;s.lng=null;s.demo=false;s.approx=false}
  const key=keyOf(s),revision=cloudRevision.get(key)||0,expected=Object.hasOwn(draft,key)?(draftRevisions[key]??0):revision;
  if(expected!==revision)throw Error('本機草稿基於舊版本。請先匯出備份，再在團隊面板清除草稿，依最新資料重編。');
  await cloud.insert('food_submissions',{store_key:key,data:s,expected_revision:expected});
