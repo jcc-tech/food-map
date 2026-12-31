@@ -41,7 +41,14 @@ const rows=[
 ["橘采屋","新興路22巷1號","同類參考","未找到本店價目；東海 UIS PIZZA COFFEE 瑪格麗特披薩外送價，非本店售價","https://airbnb.failover.uber.com/tw-en/store/uis-pizza-coffee/VfEp814xVdaoOLEk7BRKsQ",[["其他店披薩",299]],true],
 ["三義客家傳統米食","新興路22巷1弄1之12號","歷史存檔","2014 年自由時報乾粄條小份；老食記，現況未確認","https://playing.ltn.com.tw/article/6469",[["乾粄條（小）",40],["鹹湯圓",40]]],
 ["饌番天","東海別墅商圈","歷史存檔","2013 年食記豬肉炒飯；來源新興路14巷2號，文章標註已歇業","https://llafcdll2.pixnet.net/blog/posts/9358380074",[["豬肉炒飯",65],["紅醬炒雞肉義大利麵",70],["濃湯",29]]],
-["阿源肉羹店","新興路","歷史存檔","2012-01-30 食記鮮魚拉麵；來源地址新興路4號之13，現況未確認","https://llafcdll2.pixnet.net/blog/posts/9358383977",[["鮮魚拉麵",60],["綜合羹麵",40],["綜合羹",35],["細麵",25]]]
+["阿源肉羹店","新興路","歷史存檔","2012-01-30 食記鮮魚拉麵；來源地址新興路4號之13，現況未確認","https://llafcdll2.pixnet.net/blog/posts/9358383977",[["鮮魚拉麵",60],["綜合羹麵",40],["綜合羹",35],["細麵",25]]],
+["麻古茶坊東海店","新興路64號","外送菜單","高山金萱茶","https://www.ubereats.com/tw/store/麻古茶坊macu-tea-東海店/7lREUDiiQ5u92XziO-lQBg",[["高山金萱茶",40],["翡翠柳橙",85]]],
+["八曜和茶東海店","新興路3-2號","外送菜單","八曜和茶","https://www.ubereats.com/tw/store/八曜和茶-台中龍井東海門市/gmzZ9ZDSR5iV72_MpEELHg",[["八曜和茶",43],["柚香覺醒307",77],["和風308",58],["308炙燒濃乳",79]]],
+["草根豐味綠豆沙牛乳東海店","新興路3之1號","外送菜單","綠豆沙牛乳","https://www.ubereats.com/tw/store/草根豐味綠豆沙牛乳專門店-東海店/A2TC2C-6RhyvTeCotTkEQg",[["綠豆沙牛乳",60],["綠豆沙",50],["冬瓜茶",45],["檸檬楊桃",55]]],
+["紅仔標紅茶冰","新興路17號","外送菜單","鳳梨青茶","https://www.ubereats.com/tw/store/東海商圈-紅仔標紅茶冰/n_LE16Z-XI2JtY5oUB8EeA",[["鳳梨青茶",57],["愛玉鳳梨冰茶",62],["芭樂檸檬金萱",62]]],
+["迷客夏東海店","新興路38-4號","外送菜單","珍珠大正紅茶拿鐵","https://www.ubereats.com/tw/store/迷客夏-milksha-臺中東海店/aWMQ-009XxSjbUDePNZrfA",[["珍珠大正紅茶拿鐵",90],["手炒黑糖鮮奶",95],["冬瓜麥茶",80]]],
+["老賴茶棧東海店","新興路45之1號","外送菜單","豆香紅茶","https://www.ubereats.com/tw/store/老賴茶棧-台中東海店/QHc_dIPuVWiuFM1l8Jf7Qw",[["豆香紅茶",60],["太后牛乳",70],["蜂蜜烏龍",65]]],
+["85度C東海店","新興路7巷2-1號","外送菜單","美式咖啡","https://www.ubereats.com/tw/store/85度c-東海店/MjxVfFG4XhaK7QSZu-Cocg",[["美式咖啡",78],["拿鐵咖啡",102],["招牌咖啡",90],["桑椹紅茶",66]]]
 ];
 const records=rows.map(([name,addr,source,basis,priceURL,items,noMenu])=>({name,addr,source,date,price:items[0][1],priceBasis:basis+(source===delivery?'；外送價，內用可能不同':'；非即時店家報價'),priceURL,menu:noMenu?[]:items.map(([name,price])=>({name,price}))}));
 const lookup=new Map(records.map(r=>[r.name+'\n'+r.addr,r]));
