@@ -13,7 +13,7 @@ test('published price references match original stores; no fabricated fallback p
  const csv=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8').match(/const CSV = `([\s\S]+?)`;/)[1];
  const stores=csv.split('\n').map(l=>l.split(','));
  const known=stores.map(([name,addr])=>prices.find(name,addr)).filter(r=>r.price!==null);
- assert.equal(stores.length,37);assert.equal(known.length,37);
+ assert.equal(stores.length,44);assert.equal(known.length,44);
  assert.equal(prices.records.length,known.length);
  for(const r of known){assert.equal(r.date,'2026-12-31');assert.ok(r.priceBasis);assert.equal(new URL(r.priceURL).protocol,'https:');if(r.menu.length)assert.equal(r.price,r.menu[0].price);assert.ok(r.menu.every(m=>m.price>0));assert.notEqual(r.source,'示範')}
  const r=prices.find('四點半炒麵','新興路25號之2');assert.equal(r.price,65);assert.equal(r.menu.find(m=>m.name==='炒麵（小）').price,40);
@@ -22,3 +22,5 @@ test('published price references match original stores; no fabricated fallback p
  assert.equal(campus.daily(prices.records.filter(smart.referenceOnly),0),null);
  assert.equal(smart.candidates(prices.records.filter(smart.referenceOnly),{budget:0,days:0,types:[],favorites:[],recommended:[]},[],null).length,0);
 });
+
+test('new drink stores have branch prices and separate recommendation category',()=>{const d=prices.find('麻古茶坊東海店','新興路64號');assert.equal(d.price,40);assert.equal(d.menu.length,2);assert.equal(prices.find('迷客夏東海店','新興路38-4號').price,90);const row={...d,name:'麻古茶坊東海店',addr:'新興路64號',type:'飲料咖啡'};const p={budget:100,types:[],favorites:[],recommended:[],days:0};assert.equal(smart.candidates([row],p,[],null).length,0);assert.equal(smart.candidates([row],{...p,includeDrinks:true},[],null).length,1);assert.equal(campus.daily([row],0),null);assert.equal(campus.labels[campus.category(row.type)],'飲料咖啡')});
