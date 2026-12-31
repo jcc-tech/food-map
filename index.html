@@ -150,20 +150,25 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 <dialog id="dashboard-panel" class="food-dialog campus-dialog"><div class="dialog-head"><h2>我的美食數據</h2><button data-dialog-close>關閉</button></div><div id="dashboard-content"></div></dialog>
 <dialog id="rank-panel" class="food-dialog campus-dialog"><div class="dialog-head"><h2>美食探索排行</h2><button data-dialog-close>關閉</button></div><p>依此瀏覽器內的揪團投票及個人收藏排行，並非真實全校人氣。</p><div id="rank-content"></div></dialog>
 <dialog id="community-panel" class="food-dialog">
-  <div class="dialog-head"><h2>團隊與社群</h2><button data-dialog-close>關閉</button></div>
+  <div class="dialog-head"><h2>食友社群</h2><button data-dialog-close>關閉</button></div>
   <p id="cloud-status" role="status"></p>
   <form id="cloud-auth" hidden><p>課堂展示：選擇不同身分即可體驗流程，無須真實帳號或密碼。</p><label>暱稱<input id="demo-name" maxlength="30" required placeholder="例如：同學 A"></label><label>展示身分<select id="demo-role"><option value="member">一般成員｜投稿、投票</option><option value="editor">編輯者｜審核、修改紀錄</option><option value="admin">管理員｜審核、修改紀錄</option></select></label><button class="go" type="submit">進入展示模式</button></form>
   <div id="cloud-member" hidden>
-  <div class="personal-row"><span id="cloud-role"></span><button id="cloud-logout">切換身分</button></div>
+  <div class="social-profile"><span class="social-avatar" id="social-avatar" aria-hidden="true">食</span><div><b id="cloud-role"></b><small>本機社群展示</small></div><button id="cloud-logout">切換身分</button></div>
+  <nav class="social-nav" aria-label="社群快捷導覽"><button type="button" data-social-jump="social-feed-section">✦ 食友動態</button><button type="button" data-social-jump="social-vote-section">◉ 揪團投票</button><button type="button" data-social-jump="social-submit-section">＋ 店家投稿</button></nav>
+  <section id="social-feed-section" class="social-section"><h3>食友動態</h3>
+  <form id="social-form" class="social-compose"><label>推薦店家<select id="social-store" required></select></label><label>用餐心得<textarea id="social-text" maxlength="240" required placeholder="今天發現了什麼好料？" rows="3"></textarea></label><div class="social-compose-foot"><small id="social-counter">0 / 240</small><button class="go" type="submit">發布動態</button></div></form>
+  <div id="social-feed" aria-label="食友動態"></div></section>
+  <section id="social-submit-section" class="social-section">
   <h3>店家資料投稿</h3><p>先在團隊編輯儲存草稿，再選店投稿；也可以新增店家。審核通過後才會公開。</p>
   <form id="cloud-submit"><label>選擇店家<select id="cloud-store"></select></label>
     <div id="cloud-new" hidden><label>店名<input id="new-name" maxlength="100"></label><label>地址<input id="new-addr" maxlength="200"></label><label>類型<input id="new-type" maxlength="60"></label></div>
     <button class="go" type="submit">送出審核</button></form>
   <h3>投稿紀錄／審核</h3><div id="cloud-submissions"></div>
   <section id="cloud-audit-section" hidden><h3>修改紀錄</h3><div id="cloud-audit"></div></section>
-  <h3>多人選餐投票</h3><p>投票為本機展示；可切換不同暱稱體驗一人一票與改投，資料不會跨裝置同步。</p>
-  <form id="room-form"><label>投票主題<input id="room-title" maxlength="100" required placeholder="例如：今天午餐"></label><label>候選店家（選 2–10 間）<select id="room-options" multiple size="5" required></select></label><button type="submit">建立投票</button></form>
-  <label>選擇投票室<select id="room-list"></select></label><div id="room-votes"></div><button id="room-share" hidden>複製投票摘要</button>
+  </section><section id="social-vote-section" class="social-section"><h3>多人選餐投票</h3><p>切換暱稱即可在此裝置體驗多人投票。</p>
+  <form id="room-form"><label>投票主題<input id="room-title" maxlength="100" required placeholder="例如：今天午餐"></label><label>搜尋候選店家<input id="room-search" placeholder="搜尋店名或類型"></label><div id="room-chips" class="room-chips" aria-label="候選店家快捷選擇"></div><small id="room-count">已選 0 / 10 家</small><details class="room-advanced" open><summary>候選店家清單（選 2–10 間）</summary><label><select id="room-options" aria-label="候選店家" multiple size="5" required></select></label></details><button type="submit">建立投票</button></form>
+  <label>選擇投票室<select id="room-list"></select></label><div id="room-summary" aria-live="polite"></div><div id="room-votes"></div><div class="detail-actions"><button id="room-unvote" hidden>撤回我的票</button><button id="room-share" hidden>複製投票摘要</button></div></section>
   <button id="cloud-refresh">重新整理社群資料</button></div>
 </dialog>
 <dialog id="smart-panel" class="food-dialog">
@@ -397,7 +402,7 @@ let favorites=store.get('foodmap-favorites',[]), history=store.get('foodmap-hist
 let prefs=Object.assign({days:3,types:[],realOnly:false,openOnly:false,favoritesOnly:false,avoidRecommended:true},store.get('foodmap-prefs',{}));
 let recommended=[];
 const persistPersonal=()=>{const saved=[store.set('foodmap-favorites',favorites),store.set('foodmap-history',history),store.set('foodmap-prefs',prefs)];if(saved.includes(false))alert('無法在本裝置儲存偏好或紀錄。')};
-const toggleFav=s=>{const k=keyOf(s);favorites=favorites.includes(k)?favorites.filter(x=>x!==k):[...favorites,k];persistPersonal();drawDetail();};
+const toggleFav=s=>{const k=keyOf(s);favorites=favorites.includes(k)?favorites.filter(x=>x!==k):[...favorites,k];persistPersonal();drawDetail();pulse($('detail').querySelector('[data-act=favorite]'));feedback(favorites.includes(k)?'已加入收藏':'已移除收藏',favorites.includes(k)?'♥':'♡');};
 const logMeal=s=>{history=[{key:keyOf(s),at:Date.now(),price:FoodSmart.referenceOnly(s)?null:s.price,type:s.type,demo:fake(s)},...history].slice(0,500);persistPersonal();drawDetail();};
 
 const drawDetail = () => {
@@ -419,7 +424,7 @@ const drawDetail = () => {
   ${s.discount && !['尚未確認','待確認'].includes(s.discount) ? `<h3>學生優惠</h3><p>${esc(s.discount)}</p>` : ''}
   ${s.verifiedAt ? `<p>資料最後確認：${esc(s.verifiedAt)}</p>` : ''}</section>
   <div class="meal-confirm"><button class="go" data-act="choose" aria-pressed="${planned===keyOf(s)}">${planned===keyOf(s)?(s.type==='飲料咖啡'?'✓ 已決定喝這間':'✓ 已決定吃這間'):(s.type==='飲料咖啡'?'✓ 決定喝這間':'✓ 決定吃這間')}</button>${placeBtn(s)}<small role="status">${planned===keyOf(s)?'已加入我的清單，可查看店家資訊或開始導航。':(s.type==='飲料咖啡'?'先查看店家最新資訊，再決定飲品。':'先查看店家最新資訊，再決定這一餐。')}</small></div>
-  <div class="detail-actions"><button data-act="favorite" aria-pressed="${favorites.includes(keyOf(s))}">${favorites.includes(keyOf(s))?'移除收藏':'♡ 收藏'}</button><button data-act="meal">記錄已用餐</button></div>
+  <div class="detail-actions"><button data-act="favorite" aria-pressed="${favorites.includes(keyOf(s))}">${favorites.includes(keyOf(s))?'移除收藏':'♡ 收藏'}</button><button data-act="meal">記錄已用餐</button></div><div class="detail-actions"><button data-act="share">↗ 分享店家</button><button data-act="discuss">✎ 發布心得</button></div>
   <div class="acts">${goBtn(s)}<button data-act="dice">換一家</button></div>`;
 };
 let quiet = 0;
@@ -485,8 +490,10 @@ $('wrap').addEventListener('click', e => {
   if (a === 'close') { open = false; drawDetail() }
   if (a === 'dice') dice();
   if (a === 'favorite' && stores[sel]) toggleFav(stores[sel]);
-  if (a === 'choose' && stores[sel]) {planned=keyOf(stores[sel]);store.set('foodmap-planned',planned);drawDetail();}
-  if (a === 'meal' && stores[sel]) {logMeal(stores[sel]); const b=$('detail').querySelector('[data-act=meal]');b.textContent='已記錄';b.disabled=true;}
+  if (a === 'choose' && stores[sel]) {planned=keyOf(stores[sel]);store.set('foodmap-planned',planned);drawDetail();pulse($('detail').querySelector('[data-act=choose]'));feedback('已加入下一餐清單','✓');}
+  if (a === 'meal' && stores[sel]) {logMeal(stores[sel]); const b=$('detail').querySelector('[data-act=meal]');b.textContent='已記錄';b.disabled=true;pulse(b);feedback('用餐紀錄已新增','✓');}
+  if (a === 'share' && stores[sel]) {const s=stores[sel];copyText(s.name+' · '+s.addr+'\n'+(s.price!=null?'網路參考 NT$'+s.price+'\n':'')+placeURL(s),'店家連結已複製')}
+  if (a === 'discuss' && stores[sel]) {pendingSocialStore=keyOf(stores[sel]);$('community').click()}
   if (a === 'edit') openEdit();
   if (a === 'cancel') { placing = null; openEdit() }
 });
@@ -619,7 +626,7 @@ $('reset').addEventListener('click', () => {
 addEventListener('storage', e => { if (e.key === 'foodmap-draft') { draft = store.get('foodmap-draft', {}); draftRevisions=store.get('foodmap-draft-revisions',{});build(); render() } });
 
 /* ---------- 8. 雲端團隊與社群 ---------- */
-const cloud=FoodCloud;let cloudUser=null,cloudRole='member',rooms=[];
+const cloud=FoodCloud;let cloudUser=null,cloudRole='member',rooms=[],pendingSocialStore=null;
 const cloudStatus=t=>$('cloud-status').textContent=t;
 const cloudRun=async fn=>{try{await fn()}catch(e){cloudStatus(e.message||'操作失敗，請稍後再試。')}};
 const refreshPublic=async()=>{
@@ -633,18 +640,48 @@ const refreshPublic=async()=>{
 const drawCloudStores=()=>{
  const opts=stores.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
  $('cloud-store').innerHTML='<option value="new">新增店家</option>'+opts;
- $('cloud-new').hidden=false;$('room-options').innerHTML=opts;
+ $('cloud-new').hidden=false;const old=[...$('room-options').selectedOptions].map(o=>o.value);$('room-options').innerHTML=opts;for(const o of $('room-options').options)o.selected=old.includes(o.value);
+ const chosen=$('social-store').value;$('social-store').innerHTML='<option value="">選擇店家</option>'+stores.map(s=>'<option value="'+esc(keyOf(s))+'">'+esc(s.name)+'</option>').join('');$('social-store').value=pendingSocialStore||chosen;drawRoomChips();
 };
 $('cloud-store').onchange=()=>$('cloud-new').hidden=$('cloud-store').value!=='new';
+function drawRoomChips(){
+ const q=$('room-search').value.trim().toLowerCase(),selected=new Set([...$('room-options').selectedOptions].map(o=>o.value));
+ $('room-count').textContent='已選 '+selected.size+' / 10 家';
+ const matches=stores.filter(s=>selected.has(String(s.id))||(s.name+s.type).toLowerCase().includes(q)).sort((a,b)=>Number(selected.has(String(b.id)))-Number(selected.has(String(a.id))));
+ $('room-chips').innerHTML=matches.slice(0,24).map(s=>'<button type="button" data-room-chip="'+s.id+'" aria-pressed="'+selected.has(String(s.id))+'">'+esc(s.name)+'</button>').join('')||'<small>找不到店家</small>';
+}
+$('room-search').oninput=drawRoomChips;$('room-options').onchange=drawRoomChips;
+$('room-chips').onclick=e=>{const b=e.target.closest('[data-room-chip]');if(!b)return;const opt=[...$('room-options').options].find(o=>o.value===b.dataset.roomChip);if(!opt)return;if(!opt.selected&&$('room-options').selectedOptions.length>=10){feedback('最多選擇 10 家','!');return}opt.selected=!opt.selected;drawRoomChips()};
 const refreshRoom=async()=>{
  const room=rooms.find(r=>r.id===$('room-list').value);$('room-share').hidden=!room;
- if(!room){$('room-votes').textContent='尚無投票室';return}
- const tally=await cloud.rpc('food_tally',{room:room.id});const total=tally.reduce((sum,v)=>sum+Number(v.total),0);
- $('room-votes').innerHTML=room.options.map((o,i)=>{const v=tally.find(x=>x.choice===i);return `<div class="personal-row"><div class="vote-copy"><span>${esc(o?.name||'候選店家')} · ${v?.total||0} 票</span><div class="vote-track"><i style="width:${total?100*(v?.total||0)/total:0}%"></i></div></div><button data-vote="${i}" aria-pressed="${!!v?.mine}">${v?.mine?'已投票':'投票'}</button></div>`}).join('');
+ if(!room){$('room-votes').textContent='尚無投票室';$('room-summary').innerHTML='';$('room-unvote').hidden=true;return}
+ const tally=await cloud.rpc('food_tally',{room:room.id});const total=tally.reduce((sum,v)=>sum+Number(v.total),0),max=Math.max(0,...tally.map(v=>Number(v.total))),leaders=room.options.filter((o,i)=>max>0&&tally.some(v=>v.choice===i&&Number(v.total)===max));
+ $('room-unvote').hidden=!tally.some(v=>v.mine);
+ $('room-summary').innerHTML='<div class="room-score"><div><small>參與人數</small><strong>'+total+'</strong></div><div><small>'+(leaders.length>1?'目前並列':leaders.length?'目前領先':'等待第一票')+'</small><b>'+esc(leaders.map(o=>o.name).join('、')||'—')+'</b></div></div>';
+ $('room-votes').innerHTML=room.options.map((o,i)=>{const v=tally.find(x=>x.choice===i);return `<div class="personal-row vote-option ${v?.mine?'my-vote':''}"><div class="vote-copy"><span>${esc(o?.name||'候選店家')} · ${v?.total||0} 票</span><div class="vote-track"><i style="width:${total?100*(v?.total||0)/total:0}%"></i></div><small>${total?Math.round(100*(v?.total||0)/total):0}%</small></div><button data-vote="${i}" aria-pressed="${!!v?.mine}">${v?.mine?'已投票':'投票'}</button></div>`}).join('');
 };
+const shortTime=at=>new Date(at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+async function refreshFeed(){
+ const posts=await cloud.feed();
+ $('social-feed').innerHTML=posts.map(p=>{const s=stores.find(x=>keyOf(x)===p.storeKey);return `<article class="social-post"><div class="post-head"><span class="social-avatar" aria-hidden="true">${esc(p.name.slice(0,1))}</span><div><b>${esc(p.name)}</b><small>${esc(shortTime(p.created_at))}</small></div>${p.owned?`<button data-post-delete="${esc(p.id)}" aria-label="刪除這則動態">移除</button>`:''}</div>
+ ${s?`<button class="post-store" data-post-store="${s.id}">${mealPhoto(s,'rank-photo')}<span>${esc(s.name)}<small>${s.price!=null?'網路參考 NT$'+s.price:esc(s.type)}</small></span><b>›</b></button>`:''}<p class="post-body">${esc(p.body)}</p>
+ <div class="post-actions"><button data-like="${esc(p.id)}" aria-pressed="${p.mine}">${p.mine?'♥':'♡'} ${p.likes}</button><span>留言 ${p.comments.length}</span></div>
+ <div class="post-comments">${p.comments.map(c=>`<p><b>${esc(c.name)}</b> ${esc(c.body)}</p>`).join('')}</div>
+ <form class="post-reply" data-reply="${esc(p.id)}"><input aria-label="留言" maxlength="160" placeholder="留下你的想法…" required><button type="submit">送出</button></form></article>`}).join('')||'<p class="social-empty">還沒有動態，分享你的第一家愛店吧！</p>';
+}
+$('social-text').oninput=()=>$('social-counter').textContent=$('social-text').value.length+' / 240';
+$('social-form').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{if(!stores.some(s=>keyOf(s)===$('social-store').value))throw Error('請選擇店家');await cloud.post($('social-store').value,$('social-text').value);$('social-text').value='';$('social-text').oninput();await refreshFeed();feedback('美食動態已發布','✦')})};
+$('social-feed').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.like!==undefined)cloudRun(async()=>{await cloud.react(d.like);await refreshFeed();const next=[...$('social-feed').querySelectorAll('[data-like]')].find(x=>x.dataset.like===d.like);pulse(next);if(next?.getAttribute('aria-pressed')==='true')feedback('已喜歡這則動態','♥')});
+ if(d.postDelete!==undefined)cloudRun(async()=>{if(confirm('移除自己的這則動態？')){await cloud.removePost(d.postDelete);await refreshFeed();feedback('已移除動態','✓')}});
+ if(d.postStore!==undefined){$('community-panel').close();setView('map');select(+d.postStore,{scroll:true,open:true})}
+};
+$('social-feed').onsubmit=e=>{const f=e.target.closest('[data-reply]');if(!f)return;e.preventDefault();cloudRun(async()=>{await cloud.comment(f.dataset.reply,f.querySelector('input').value);await refreshFeed();feedback('留言已送出','✓')})};
+document.querySelectorAll('[data-social-jump]').forEach(b=>b.onclick=()=>$(b.dataset.socialJump).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
 const refreshCommunity=async()=>{
  const logged=!!cloudUser;$('cloud-auth').hidden=!cloud.enabled||logged;$('cloud-member').hidden=!logged;
  if(!logged)return;
+ $('social-avatar').textContent=cloudUser.name.slice(0,1);await refreshFeed();
  cloudRole=await cloud.rpc('food_role');
  $('cloud-role').textContent=cloudUser.name+' · '+(({admin:'管理員',editor:'編輯者',member:'一般成員'})[cloudRole]||'一般成員');
  const moderate=['admin','editor'].includes(cloudRole);
@@ -657,7 +694,7 @@ const refreshCommunity=async()=>{
  rooms=await cloud.query('food_rooms','select=id,title,options&order=created_at.desc&limit=100');
  const invited=new URL(location.href).searchParams.get('room');if(invited&&/^[0-9a-f-]{36}$/i.test(invited)&&!rooms.some(r=>r.id===invited)){const result=await cloud.query('food_rooms','select=id,title,options&id=eq.'+encodeURIComponent(invited));rooms.push(...result)}
  $('room-list').innerHTML=rooms.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('');
- if(rooms.some(r=>r.id===(prev||invited)))$('room-list').value=prev||invited;await refreshRoom();
+ if(rooms.some(r=>r.id===(prev||invited)))$('room-list').value=prev||invited;await refreshRoom();if(pendingSocialStore){$('social-store').value=pendingSocialStore;pendingSocialStore=null;$('social-feed-section').scrollIntoView({block:'start'})}
 };
 $('community').onclick=()=>cloudRun(async()=>{
  $('community-panel').showModal();
@@ -677,15 +714,26 @@ $('cloud-submit').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{
  await refreshCommunity();cloudStatus('投稿已送出，等待審核');
 })};
 $('cloud-submissions').onclick=e=>{const d=e.target.dataset;if(d.review)cloudRun(async()=>{if(!confirm(d.approve==='true'?'確認公開此筆資料？':'確認拒絕此筆投稿？'))return;await cloud.rpc('food_review',{submission:d.review,approve:d.approve==='true'});await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus('審核完成')})};
-$('room-form').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{const options=[...$('room-options').selectedOptions].map(o=>{const s=stores[+o.value];return {key:keyOf(s),name:s.name}});if(options.length<2||options.length>10)throw Error('請選擇 2–10 間店家');const [room]=await cloud.insert('food_rooms',{title:$('room-title').value.trim(),options});await refreshCommunity();$('room-list').value=room.id;await refreshRoom();cloudStatus('投票室已建立')})};
+$('room-form').onsubmit=e=>{e.preventDefault();cloudRun(async()=>{const options=[...$('room-options').selectedOptions].map(o=>{const s=stores[+o.value];return {key:keyOf(s),name:s.name}});if(options.length<2||options.length>10)throw Error('請選擇 2–10 間店家');const [room]=await cloud.insert('food_rooms',{title:$('room-title').value.trim(),options});await refreshCommunity();$('room-list').value=room.id;await refreshRoom();$('room-title').value='';for(const o of $('room-options').options)o.selected=false;drawRoomChips();cloudStatus('投票室已建立');feedback('揪團投票室已建立','✦')})};
 $('room-list').onchange=()=>cloudRun(refreshRoom);
-$('room-votes').onclick=e=>{if(e.target.dataset.vote!==undefined)cloudRun(async()=>{await cloud.rpc('food_vote',{room:$('room-list').value,pick:+e.target.dataset.vote});await refreshRoom();cloudStatus('已投票')})};
-$('room-share').onclick=()=>cloudRun(async()=>{const room=rooms.find(r=>r.id===$('room-list').value);if(!room)return;const tally=await cloud.rpc('food_tally',{room:room.id});const summary=room.title+'\n'+room.options.map((o,i)=>o.name+'：'+(tally.find(x=>x.choice===i)?.total||0)+' 票').join('\n')+'\n（本機展示投票）';await navigator.clipboard.writeText(summary);cloudStatus('已複製投票摘要')});
+$('room-votes').onclick=e=>{if(e.target.dataset.vote!==undefined)cloudRun(async()=>{await cloud.rpc('food_vote',{room:$('room-list').value,pick:+e.target.dataset.vote});await refreshRoom();cloudStatus('已投票');feedback('投票成功','✓')})};
+$('room-unvote').onclick=()=>cloudRun(async()=>{await cloud.rpc('food_unvote',{room:$('room-list').value});await refreshRoom();cloudStatus('已撤回投票');feedback('已撤回投票','✓')});
+$('room-share').onclick=()=>cloudRun(async()=>{const room=rooms.find(r=>r.id===$('room-list').value);if(!room)return;const tally=await cloud.rpc('food_tally',{room:room.id});const summary=room.title+'\n'+room.options.map((o,i)=>o.name+'：'+(tally.find(x=>x.choice===i)?.total||0)+' 票').join('\n')+'\n（本機展示投票）';await copyText(summary,'投票摘要已複製')});
 $('cloud-refresh').onclick=()=>cloudRun(async()=>{await refreshPublic();drawCloudStores();await refreshCommunity();cloudStatus('已更新')});
 const applyTheme=()=>{const dark=store.get('foodmap-theme','light')==='dark';document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'☀':'☾';$('theme').setAttribute('aria-pressed',String(dark))};$('theme').onclick=()=>{store.set('foodmap-theme',document.body.classList.contains('dark')?'light':'dark');applyTheme()};applyTheme();
 /* Campus experience: no account or server required. */
 let viewMode='map', saving=false, beforeSaving=0, wheelRows=[], wheelChosen=null, spinning=false, rotation=0, spinTimer;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let toastTimer;
+function pulse(b){if(!b||reduced.matches)return;b.animate([{scale:1},{scale:.94},{scale:1.035},{scale:1}],{duration:260,easing:'ease-out'})}
+document.addEventListener('click',e=>{const b=e.target.closest('button:not(:disabled),.place-link,.go');if(b)pulse(b)},true);
+function feedback(message,icon='✓'){
+ document.querySelectorAll('.action-toast').forEach(n=>n.remove());clearTimeout(toastTimer);
+ const node=document.createElement('div');node.className='action-toast';node.setAttribute('role','status');const symbol=document.createElement('span');symbol.textContent=icon;symbol.setAttribute('aria-hidden','true');node.append(symbol,document.createTextNode(message));
+ (document.querySelector('dialog[open]')||document.body).append(node);toastTimer=setTimeout(()=>node.remove(),2400);
+}
+async function copyText(value,message){try{await navigator.clipboard.writeText(value);feedback(message,'✓')}catch{feedback('無法自動複製，請手動複製','!');window.prompt('複製以下內容',value)}}
+
 function setView(mode){
  viewMode=mode;document.body.classList.toggle('full',mode!=='map');document.body.classList.toggle('list-mode',mode==='list');
  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===mode)));
@@ -721,7 +769,7 @@ function showRank(){
 }
 $('rank-open').onclick=showRank;
 $('rank-content').onclick=e=>{if(e.target.id==='rank-vote'){$('rank-panel').close();$('group-vote').click()}if(e.target.dataset.rankView!==undefined){$('rank-panel').close();setView('map');select(+e.target.dataset.rankView,{scroll:true,open:true})}};
-$('group-vote').onclick=()=>{$('community').click();setTimeout(()=>{const target=$('cloud-member').hidden?$('cloud-auth'):$('room-form');target?.scrollIntoView({block:'center'})},250)};
+$('group-vote').onclick=()=>{$('community').click();setTimeout(()=>{const target=$('cloud-member').hidden?$('cloud-auth'):$('social-vote-section');target?.scrollIntoView({block:'center'})},250)};
 const wheelColors=['#145f48','#c98b35','#367c65','#9d573c','#1d493b','#d3a85e','#286e61','#a76d39'];
 function wheelCandidates(){return FoodSmart.candidates(shown(),{...prefs,budget,favorites,recommended,includeDrinks:$('group').value==='飲料咖啡'||prefs.types.includes('飲料咖啡'),openLabel:FoodData.openLabel},history,stores[sel]?keyOf(stores[sel]):null)}
 function prepareWheel(){
