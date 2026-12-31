@@ -13,9 +13,12 @@ test('published price references match original stores; no fabricated fallback p
  const csv=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8').match(/const CSV = `([\s\S]+?)`;/)[1];
  const stores=csv.split('\n').map(l=>l.split(','));
  const known=stores.map(([name,addr])=>prices.find(name,addr)).filter(r=>r.price!==null);
- assert.equal(stores.length,37);assert.equal(known.length,19);
+ assert.equal(stores.length,37);assert.equal(known.length,37);
  assert.equal(prices.records.length,known.length);
- for(const r of known){assert.equal(r.date,'2026-12-31');assert.ok(r.priceBasis);assert.equal(new URL(r.priceURL).protocol,'https:');assert.equal(r.price,r.menu[0].price);assert.ok(r.menu.every(m=>m.price>0));assert.notEqual(r.source,'示範')}
+ for(const r of known){assert.equal(r.date,'2026-12-31');assert.ok(r.priceBasis);assert.equal(new URL(r.priceURL).protocol,'https:');if(r.menu.length)assert.equal(r.price,r.menu[0].price);assert.ok(r.menu.every(m=>m.price>0));assert.notEqual(r.source,'示範')}
  const r=prices.find('四點半炒麵','新興路25號之2');assert.equal(r.price,65);assert.equal(r.menu.find(m=>m.name==='炒麵（小）').price,40);
- assert.equal(prices.find('四點半炒麵','其他分店').price,null);assert.equal(prices.find('炒飯英雄東海店','新興路38-7號').price,null);
+ assert.equal(prices.find('四點半炒麵','其他分店').price,null);assert.equal(prices.find('炒飯英雄東海店','新興路38-7號').price,100);
+ assert.equal(known.filter(smart.referenceOnly).length,9);assert.equal(prices.find('呷弁当','新興路18巷1號').menu.length,0);assert.equal(prices.find('京川鍋物','新興路18-1號').price,204);
+ assert.equal(campus.daily(prices.records.filter(smart.referenceOnly),0),null);
+ assert.equal(smart.candidates(prices.records.filter(smart.referenceOnly),{budget:0,days:0,types:[],favorites:[],recommended:[]},[],null).length,0);
 });

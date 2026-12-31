@@ -23,9 +23,27 @@ const rows=[
 ['沐鐵板燒','新興路24號',delivery,'蔥爆豬肉套餐；外送來源地址為新興路1巷24號','https://www.foodpanda.com.tw/restaurant/iyj7/mu-tie-ban-shao-tai-zhong-dong-hai-dian',[['蔥爆豬肉套餐',255],['蔥爆牛肉套餐',255],['泡菜牛肉套餐',285],['香蒜雞排套餐',315]]],
 ['愛將牛排東海店','新興路41號',delivery,'沙朗牛排','https://apple-maps-app-clip.failover.ubereats.com/tw-en/store/愛將平價牛排-東海店/d_zopVrIQr6yV-lllxO7bQ',[['沙朗牛排',269],['香煎雞排',269],['鐵板麵',149]]],
 ['阿蘭貝爾牛排廚房東海店','藝術街81巷5號',delivery,'US 平鐵牛排 8 盎司','https://guava.failover.uber.com/tw-en/store/阿蘭貝爾牛排廚房/Im3tII6iUAeSih1GAE3t2w',[['US平鐵牛排（8盎司）',599],['金磚菲力（8盎司）',659],['維京鮭魚雙排',399],['安可斯牛小排（10盎司）',899]]],
-['皮耶小館','遠東街121號',article,'爐烤安格斯翼板牛排套餐；2025-04 食記','https://blog.triccsegg.com/2025/04/chez-pierre.html',[['爐烤美國安格斯翼板牛排（6盎司）套餐',890],['嫩煎澳洲小羔羊煎排套餐',990]]]
+['皮耶小館','遠東街121號',article,'爐烤安格斯翼板牛排套餐；2025-04 食記','https://blog.triccsegg.com/2025/04/chez-pierre.html',[['爐烤美國安格斯翼板牛排（6盎司）套餐',890],['嫩煎澳洲小羔羊煎排套餐',990]]],
+["炒飯英雄東海店","新興路38-7號","歷史存檔","2021-10-11 愛食記均消；同址另有新店外送紀錄，原店現況未確認","https://www.ifoodie.tw/restaurant/617371ba781cc03d95135cbd-炒飯英雄-東海店",[["食記均消",100]],true],
+["立揚快餐","新興路51巷17號","網路參考","2019-10-07 愛食記均消（舊價）","https://ifoodie.tw/restaurant/5d9aa6232261391fc597fbaa",[["食記均消",80]],true],
+["開品快餐","新興路39-5號","網路參考","2019 年食記便當均價；當時文章地址新興路39號，非最新菜單","https://boda88.pixnet.net/blog/posts/13273628348",[["便當均價",65]],true],
+["張家飯館","新興路51-1號","網路參考","2024 年食記多數餐點 95 元起","https://lulu6915853.pixnet.net/blog/posts/11406777269",[["便當起價",95]],true],
+["鴨子二店","台灣大道五段3巷62弄46號","網路參考","2021-05-03 食記泡菜燒烤豬肉飯","https://lanterndogs.wordpress.com/2021/05/03/wendy-273/",[["泡菜燒烤豬肉飯",80],["日式燒烤豬肉飯",80],["炸蝦排飯",65],["日式大阪雞排飯",75]]],
+["呷弁当","新興路18巷1號","同類參考","未找到本店價目；同商圈林記飯館香滷排骨便當外送價，非本店售價","https://guava.failover.uber.com/tw/store/林記飯館-東海店/cPlw_lLdX9OPgO-fM6-YTw?diningMode=DELIVERY",[["其他店便當",165]],true],
+["仁星素食自助餐","新興路22巷1弄2號","同類參考","未找到本店價目；台中驛泰豐蔬食滷味素鱈魚便當外送價，非本店售價","https://airbnb.failover.uber.com/tw/store/驛泰豐蔬食滷味/sIO12RoRUMCl1cxwqfTbPg",[["其他店素食便當",120]],true],
+["金晴川拉麵","新興路51巷11-1號","網路參考","2023-07-13 愛食記均消","https://ifoodie.tw/restaurant/64afc08633ebbf3a3eeaf2d9",[["食記均消",160]],true],
+["聞香牛肉麵","新興路31-2號","網路參考","網友評論滿漢牛肉麵 150 元，評論日期未確認","https://footinder.app/places/64275cdb29ba5eb673d21dd3",[["滿漢牛肉麵",150]]],
+["麵饌","台灣大道五段3巷3號","網路參考","2020-10-23 愛食記均消（舊價）","https://ifoodie.tw/restaurant/59bf84402261397eb0fd3b10",[["食記均消",80]],true],
+["京川鍋物","新興路18-1號","外送菜單","經典原味鍋 204 元起；foodpanda 東海店，另有包材費","https://www.foodpanda.com.tw/restaurant/fbru/jing-chuan-guo-wu-tai-zhong-dong-hai-dian",[["經典原味鍋（起）",204],["東北酸菜鍋（起）",228],["韓式泡菜鍋（起）",228],["食補藥膳鍋（起）",240]]],
+["三媽臭臭鍋","新興路59號","品牌參考","2026-04-01 品牌調漲報導：基本鍋 170 元起；東海分店實價未確認","https://news.tvbs.com.tw/life/3150662",[["品牌基本鍋起價",170]],true],
+["淬麻香東海店","新興路東興巷17號","歷史存檔","2018 年東海店食記麻香乾拌麵套餐；文章標註已停業","https://duck303088.pixnet.net/blog/posts/9462760802",[["麻香乾拌麵套餐",55]]],
+["越食坊","台灣大道五段3巷40號","網路參考","2026 年熱血台中食記牛肉炒河粉","https://taiwan17go.com/yueshifang/",[["牛肉炒河粉",100],["牛肉酸辣湯",100]]],
+["橘采屋","新興路22巷1號","同類參考","未找到本店價目；東海 UIS PIZZA COFFEE 瑪格麗特披薩外送價，非本店售價","https://airbnb.failover.uber.com/tw-en/store/uis-pizza-coffee/VfEp814xVdaoOLEk7BRKsQ",[["其他店披薩",299]],true],
+["三義客家傳統米食","新興路22巷1弄1之12號","歷史存檔","2014 年自由時報乾粄條小份；老食記，現況未確認","https://playing.ltn.com.tw/article/6469",[["乾粄條（小）",40],["鹹湯圓",40]]],
+["饌番天","東海別墅商圈","歷史存檔","2013 年食記豬肉炒飯；來源新興路14巷2號，文章標註已歇業","https://llafcdll2.pixnet.net/blog/posts/9358380074",[["豬肉炒飯",65],["紅醬炒雞肉義大利麵",70],["濃湯",29]]],
+["阿源肉羹店","新興路","歷史存檔","2012-01-30 食記鮮魚拉麵；來源地址新興路4號之13，現況未確認","https://llafcdll2.pixnet.net/blog/posts/9358383977",[["鮮魚拉麵",60],["綜合羹麵",40],["綜合羹",35],["細麵",25]]]
 ];
-const records=rows.map(([name,addr,source,basis,priceURL,items])=>({name,addr,source,date,price:items[0][1],priceBasis:basis+(source===delivery?'；外送價，內用可能不同':'；非即時店家報價'),priceURL,menu:items.map(([name,price])=>({name,price}))}));
+const records=rows.map(([name,addr,source,basis,priceURL,items,noMenu])=>({name,addr,source,date,price:items[0][1],priceBasis:basis+(source===delivery?'；外送價，內用可能不同':'；非即時店家報價'),priceURL,menu:noMenu?[]:items.map(([name,price])=>({name,price}))}));
 const lookup=new Map(records.map(r=>[r.name+'\n'+r.addr,r]));
 function find(name,addr){const r=lookup.get(name+'\n'+addr);if(!r)return {price:null,source:'',date:'',priceBasis:'',priceURL:'',menu:[]};const {price,source,date,priceBasis,priceURL,menu}=r;return {price,source,date,priceBasis,priceURL,menu:menu.map(m=>({...m}))}}
 const api={find,records};

@@ -4,8 +4,14 @@ for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const p=await b.newPage({viewport,reducedMotion:"reduce"});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8000/')?r.continue():r.abort());
 await p.goto('http://127.0.0.1:8000/');await p.locator('.card').first().waitFor();
 assert.equal(await p.locator('.card').count(),37);
-assert.equal(await p.locator('.card .price').count(),19);
-assert.equal(await p.locator('.card .none').count(),18);
+assert.equal(await p.locator('.card .price').count(),37);
+assert.equal(await p.locator('.card .none').count(),0);
+await p.locator('#q').fill('呷弁当');
+if(viewport.width<760)await p.locator('.card [data-more]').first().click();else await p.locator('.card').first().click();
+assert.match(await p.locator('#detail').innerText(),/非本店售價/);
+assert.match(await p.locator('#detail').innerText(),/不列入智慧選餐/);
+assert.match(await p.locator('#detail').innerText(),/NT\$165/);
+await p.locator('[data-act=close]').click();
 await p.locator('#q').fill('四點半炒麵');
 if(viewport.width<760)await p.locator('.card [data-more]').first().click();else await p.locator('.card').first().click();
 assert.match(await p.locator('#detail').innerText(),/NT\$65/);

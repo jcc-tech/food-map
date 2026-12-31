@@ -302,7 +302,7 @@ build();
 
 /* ---------- 3. 狀態與篩選 ---------- */
 let budget = validPrice(store.get('foodmap-budget', 0)) || 0, sel = null, me = null, placing = null;
-const status = s => s.price == null ? 'un' : budget && s.price > budget ? 'over' : 'ok';   // 剛好等於預算算符合
+const status = s => s.price == null || FoodSmart.referenceOnly(s) ? 'un' : budget && s.price > budget ? 'over' : 'ok';   // 剛好等於預算算符合
 const fake = s => s.price != null && s.source === '示範';
 const hasNo = s => /\d/.test(s.addr);
 const shown = () => {
@@ -361,13 +361,13 @@ const foodIcon=s=>/火鍋|麻辣/.test(s.type)?"🍲":/麵|水餃/.test(s.type)?
 const mealPhoto=(s,cls)=>s.photo?`<figure class="${cls} actual-photo"><img src="${esc(s.photo)}" alt="${esc(s.name)}店家照片" loading="lazy" referrerpolicy="no-referrer"></figure>`:`<figure class="${cls} category-photo food-photo-${FoodCampus.category(s.type)}" role="img" aria-label="餐點類型示意圖"><figcaption>示意圖</figcaption></figure>`;
 const card = s => `<article class="card ${status(s)}${s.id === sel ? ' on' : ''}" data-id="${s.id}" tabindex="0">
   ${mealPhoto(s,"card-photo")}<div class="top"><h3>${esc(s.name)}${s.price!=null && s.source ? '<span class="tag">'+esc(s.source==='外送菜單'?'外送價':s.source==='食記'?'食記價':s.source)+'</span>' : ''}</h3>${priceTag(s)}</div>
-  <p>${esc(s.type)}${status(s) === 'over' ? `・超出 $${s.price - budget}` : budget && s.price != null ? `・剩 $${budget - s.price}` : ''}${walk(s)}</p>
+  <p>${esc(s.type)}${status(s) === 'over' ? `・超出 $${s.price - budget}` : budget && s.price != null && !FoodSmart.referenceOnly(s) ? `・剩 $${budget - s.price}` : ''}${walk(s)}</p>
   <p>${esc(s.addr)}・${esc(FoodData.openLabel(s.hours))}</p><div class="act"><button data-more>看詳情</button>${goBtn(s)}</div></article>`;
 const render = () => {
   const rows = shown(), by = k => rows.filter(s => status(s) === k).sort((a, b) => a.price - b.price || a.id - b.id);
   const ok = by('ok'), un = by('un'), over = by('over');
   const sec = (t, a) => a.length ? `<h2>${t}（${a.length}）</h2>` + a.map(card).join('') : '';
-  $('list').innerHTML = sec(budget ? '符合預算' : '已有價格', ok) + sec('價位待確認', un) + sec('超出預算', over) || '<p class="empty">找不到符合的店，換個關鍵字或類型試試。</p>';
+  $('list').innerHTML = sec(budget ? '符合預算' : '已有價格', ok) + sec('網路參考（不列入推薦）', un) + sec('超出預算', over) || '<p class="empty">找不到符合的店，換個關鍵字或類型試試。</p>';
   animateCount($('hero-total'),stores.length);animateCount($('hero-match'),budget?ok.length:rows.length);
   $('count').textContent = budget ? `$${budget} 以內・${ok.length} 家` : `共 ${rows.length} 家店`;
   document.querySelectorAll('#bar [data-b]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.b === budget));
@@ -389,7 +389,7 @@ let prefs=Object.assign({days:3,types:[],realOnly:false,openOnly:false,favorites
 let recommended=[];
 const persistPersonal=()=>{const saved=[store.set('foodmap-favorites',favorites),store.set('foodmap-history',history),store.set('foodmap-prefs',prefs)];if(saved.includes(false))alert('無法在本裝置儲存偏好或紀錄。')};
 const toggleFav=s=>{const k=keyOf(s);favorites=favorites.includes(k)?favorites.filter(x=>x!==k):[...favorites,k];persistPersonal();drawDetail();};
-const logMeal=s=>{history=[{key:keyOf(s),at:Date.now(),price:s.price,type:s.type,demo:fake(s)},...history].slice(0,500);persistPersonal();drawDetail();};
+const logMeal=s=>{history=[{key:keyOf(s),at:Date.now(),price:FoodSmart.referenceOnly(s)?null:s.price,type:s.type,demo:fake(s)},...history].slice(0,500);persistPersonal();drawDetail();};
 
 const drawDetail = () => {
   const s = stores[sel], d = $('detail');
@@ -397,9 +397,10 @@ const drawDetail = () => {
   if (d.hidden) return;
   const diff = budget - s.price;
   d.innerHTML = `<button class="x" data-act="close" aria-label="關閉">✕</button><h2>${esc(s.name)}</h2><p>${esc(s.type)}${walk(s)}</p>${mealPhoto(s,"detail-photo")}
-  <div class="box"><small>單人餐點參考價${fake(s) ? '（示範，非實際價格）' : ''}</small>${s.price == null ? '<strong style="font-size:24px">價位待確認</strong><small>這家店不參與預算篩選，也不會被骰到。</small>'
-    : `<strong>NT$${s.price}</strong>${budget ? `<div class="track${diff < 0 ? ' bad' : ''}"><i style="width:${Math.min(100, s.price / budget * 100)}%"></i></div><small>預算 ${budget}，${diff < 0 ? `超出 NT$${-diff}` : `還剩 NT$${diff}`}</small>` : ''}`}</div>
+  <div class="box"><small>${FoodSmart.referenceOnly(s)?'網路預算參考':'單人餐點參考價'}${fake(s) ? '（示範，非實際價格）' : ''}</small>${s.price == null ? '<strong style="font-size:24px">價位待確認</strong><small>這家店不參與預算篩選，也不會被骰到。</small>'
+    : `<strong>NT$${s.price}</strong>${budget && !FoodSmart.referenceOnly(s) ? `<div class="track${diff < 0 ? ' bad' : ''}"><i style="width:${Math.min(100, s.price / budget * 100)}%"></i></div><small>預算 ${budget}，${diff < 0 ? `超出 NT$${-diff}` : `還剩 NT$${diff}`}</small>` : ''}`}</div>
   ${s.price != null && !fake(s) ? `<p>價格來源：${esc(s.source || '未註明')}${s.date ? `（查閱 ${esc(s.date)}）` : ''}</p>${s.priceBasis? `<p>${esc(s.priceBasis)}</p>`:''}${s.priceURL? `<p><a class="price-source" href="${esc(s.priceURL)}" target="_blank" rel="noopener noreferrer">查看原始價格來源 ↗</a></p>`:''}` : ''}
+  ${FoodSmart.referenceOnly(s)?'<p>此價位僅供預算參考，不列入智慧選餐。</p>':''}
   ${s.time ? `<p>推薦時段：${esc(s.time)}（僅供參考）</p>` : ''}${s.note ? `<p>團隊心得：${esc(s.note)}</p>` : ''}
   <p>地址：${esc(s.addr)}${hasNo(s) ? '' : '（缺門牌，出發前請先確認）'}</p>
   ${s.lat == null ? '<p>還沒標上地圖，導航會用店名和地址搜尋。</p>' : s.demo ? '<p>地圖位置是示範用的，導航會用真實店名和地址搜尋。</p>' : s.approx ? '<p>地圖上是約略位置。</p>' : ''}
@@ -502,7 +503,7 @@ const drawRows = () => {
   $('rows').innerHTML = `<p class="how"><b>已有參考價 ${p}／${stores.length} 家，位置 ${l}／${stores.length} 家。</b> 內容會先存在這台裝置。全部填完後按「下載 stores.js」，和 index.html 放在同一個資料夾上傳，所有人就看得到。價格請依菜單或收據填寫。</p>` +
   stores.map(s => `<div class="row" data-id="${s.id}"><div><b>${esc(s.name)}</b><span>${esc(s.type)}・${esc(s.addr)}</span></div>
   ${field(s, 'price', '單人參考價', 'type="number" inputmode="numeric" min="1" max="3000"')}
-  <label>價格來源<select data-k="source">${['','菜單','收據','外送菜單','食記','網路價目','示範'].map(o => `<option value="${o}"${o === s.source ? ' selected' : ''}>${o || '請選擇'}</option>`).join('')}</select></label>
+  <label>價格來源<select data-k="source">${['','菜單','收據','外送菜單','食記','網路價目','網路參考','同類參考','品牌參考','歷史存檔','示範'].map(o => `<option value="${o}"${o === s.source ? ' selected' : ''}>${o || '請選擇'}</option>`).join('')}</select></label>
   ${field(s, 'date', '查價日期', 'type="date"')}${field(s, 'time', '推薦時段', 'maxlength="40"')}${field(s, 'note', '用餐心得', 'maxlength="200"')}
   <div><span class="pos${s.lat == null || s.approx ? ' bad' : ''}">${posText(s)}</span><button data-place style="width:100%">點地圖標</button></div>
   <details class="extra-editor"><summary>照片、菜單、營業時間、優惠</summary>
