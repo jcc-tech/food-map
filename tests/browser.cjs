@@ -14,7 +14,7 @@ assert.match(await p.locator('#detail').innerText(),/外送價，內用可能不
 assert.equal(new URL(await p.locator('#detail .price-source').getAttribute('href')).protocol,'https:');
 await p.locator('[data-act=close]').click();await p.locator('#q').fill('');
 
-assert.equal(await p.locator('#demo').count(),0);assert.equal(await p.locator('.category-photo').count(),37);
+assert.equal(await p.locator('#demo').count(),0);assert.equal(await p.locator('.card .category-photo').count(),37);
 await p.locator('#view-cards').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('full')),true);
 await p.locator('#view-list').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('list-mode')),true);
 await p.locator('#view-map').click();await p.locator('.hero-dots [data-slide="1"]').click();assert.match(await p.locator('#hero-title').innerText(),/熱麵/);
