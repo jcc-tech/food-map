@@ -111,6 +111,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 .food-dialog{border:1px solid var(--line);border-radius:16px;width:min(520px,calc(100% - 24px));max-height:88dvh;padding:20px;color:var(--ink);overflow:auto}.food-dialog::backdrop{background:#14263d88}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-head h2{margin:0;font-size:21px}.food-dialog label{display:block;margin:10px 0}.food-dialog .check{display:flex;align-items:center;gap:10px}.check input{width:20px;min-height:20px;accent-color:var(--teal)}.food-dialog select[multiple]{padding:8px}.personal-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}.personal-row button{white-space:normal}.detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.detail-actions button{flex:1}
  .cloud-json{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--bg);padding:8px}.food-dialog .personal-row[open]{display:block}#cloud-member h3{margin-top:22px}#cloud-member button{white-space:normal} </style>
 <link rel="stylesheet" href="visual.css">
+<style>.meal-confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0;padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--bg)}.meal-confirm .go,.meal-confirm .place-link{display:flex;align-items:center;justify-content:center;min-height:42px;text-align:center;white-space:normal;font-size:13px}.meal-confirm small{grid-column:1/-1;color:var(--mute);font-size:11px}.place-link{border:1px solid var(--teal);border-radius:12px;text-decoration:none;color:var(--teal-d);font-weight:800;padding:7px 9px;background:var(--surface)}.place-link:hover{background:var(--mint)}.meal-confirm button[aria-pressed=true]{background:var(--mint);color:var(--teal-d)}#planned-list .meal-confirm>button{white-space:normal}</style>
 </head>
 <body>
 <header>
@@ -174,7 +175,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
   <button type="button" id="smart-reset">重置本輪推薦紀錄</button>
   <p id="smart-result" role="status"></p><button class="go" type="submit">幫我決定</button>
   </form></dialog>
-<dialog id="personal-panel" class="food-dialog"><div class="dialog-head"><h2>我的清單</h2><button data-dialog-close>關閉</button></div><p>收藏及用餐紀錄僅保存在本裝置。</p><h3>收藏</h3><div id="favorites-list"></div><h3>用餐紀錄</h3><div id="history-list"></div></dialog>
+<dialog id="personal-panel" class="food-dialog"><div class="dialog-head"><h2>我的清單</h2><button data-dialog-close>關閉</button></div><p>收藏及用餐紀錄僅保存在本裝置。</p><h3>下一餐</h3><div id="planned-list"></div><h3>收藏</h3><div id="favorites-list"></div><h3>用餐紀錄</h3><div id="history-list"></div></dialog>
 <section id="edit" role="dialog" aria-modal="true" aria-label="團隊編輯" hidden>
   <div class="head"><h2>團隊編輯</h2><button id="closeEdit">回到地圖</button></div>
   <div id="tools">
@@ -309,6 +310,8 @@ const walk = s => {
   return m > 5000 ? '' : `・步行約 ${Math.max(1, Math.round(m / 75))} 分`;
 };
 const nav = s => 'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + encodeURIComponent(`${s.name} 台中市${s.addr}`);
+const placeURL = s => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${s.name} 台中市${s.addr}`);
+const placeBtn = s => `<a class="place-link" href="${esc(placeURL(s))}" target="_blank" rel="noopener noreferrer">查看 Google Maps ↗</a>`;
 const goBtn = s => `<a class="go" href="${esc(nav(s))}" target="_blank" rel="noopener">開始導航</a>`;
 
 /* ---------- 4. 地圖 ---------- */
@@ -337,7 +340,7 @@ const drawPins = rows => {
     const on = s.id === sel, p = s.price == null ? '？' : '$' + s.price;
     L.marker([s.lat, s.lng], { title:s.name, alt:s.name, zIndexOffset: on ? 2000 : status(s) === 'ok' ? 500 : 0,
       icon: L.divIcon({ className:'', iconSize:[0,0], html:`<div class="pin ${status(s)}${on ? ' on' : ''}">${on ? esc(s.name) + ' ' : ''}${p}</div>` })
-    }).on('click', () => { if (!placing) select(s.id, { scroll:true, open:!phone() }) }).addTo(layer);
+    }).on('click', () => { if (!placing) select(s.id, { scroll:true, open:true }) }).addTo(layer);
   }
 };
 const fit = () => {
@@ -375,7 +378,7 @@ const drawTip = () => {
 };
 let open = false;
 const keyOf=FoodSmart.key;
-let favorites=store.get('foodmap-favorites',[]), history=store.get('foodmap-history',[]);
+let favorites=store.get('foodmap-favorites',[]), history=store.get('foodmap-history',[]), planned=store.get('foodmap-planned',null);
 let prefs=Object.assign({days:3,types:[],realOnly:false,openOnly:false,favoritesOnly:false,avoidRecommended:true},store.get('foodmap-prefs',{}));
 let recommended=[];
 const persistPersonal=()=>{const saved=[store.set('foodmap-favorites',favorites),store.set('foodmap-history',history),store.set('foodmap-prefs',prefs)];if(saved.includes(false))alert('無法在本裝置儲存偏好或紀錄。')};
@@ -401,6 +404,7 @@ const drawDetail = () => {
   <p class="hours-text">${esc(FoodData.formatHours(s.hours) || '尚未確認')}</p>
   <h3>學生優惠</h3><p>${esc(s.discount || '尚未確認')}</p>
   <p>資料最後確認：${esc(s.verifiedAt || '尚未確認')}</p></section>
+  <div class="meal-confirm"><button class="go" data-act="choose" aria-pressed="${planned===keyOf(s)}">${planned===keyOf(s)?'✓ 已決定吃這間':'✓ 決定吃這間'}</button>${placeBtn(s)}<small role="status">${planned===keyOf(s)?'已加入我的清單，可查看店家資訊或開始導航。':'先查看店家最新資訊，再決定這一餐。'}</small></div>
   <div class="detail-actions"><button data-act="favorite" aria-pressed="${favorites.includes(keyOf(s))}">${favorites.includes(keyOf(s))?'移除收藏':'♡ 收藏'}</button><button data-act="meal">記錄已用餐</button></div>
   <div class="acts">${goBtn(s)}<button data-act="dice">換一家</button></div>`;
 };
@@ -430,11 +434,12 @@ $('smart-reset').onclick=()=>{recommended=[];$('smart-result').textContent='本�
 document.querySelectorAll('[data-dialog-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 const drawPersonal=()=>{
  const byKey=k=>stores.find(s=>keyOf(s)===k);
+ const next=byKey(planned);$('planned-list').innerHTML=next?`<div class="meal-confirm"><button data-show="${next.id}">${esc(next.name)} · ${next.price==null?'價位待確認':'NT$'+next.price}</button>${placeBtn(next)}${goBtn(next)}<button data-clear-plan>取消決定</button></div>`:'<p>還沒決定下一餐，從地圖或智慧選餐挑選店家。</p>';
  $('favorites-list').innerHTML=favorites.map(k=>{const s=byKey(k);return s?`<div class="personal-row"><button data-show="${s.id}">${esc(s.name)}</button><button data-unfav="${s.id}">移除</button></div>`:''}).join('')||'<p>尚未收藏店家</p>';
  $('history-list').innerHTML=history.map((h,i)=>{const s=byKey(h.key);return `<div class="personal-row"><span>${esc(s?.name||'未列在目前地圖的店家')}<br><small>${esc(new Date(h.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}))}</small></span><button data-remove-meal="${i}">刪除</button></div>`}).join('')||'<p>尚未記錄用餐</p>';
 };
 $('personal').onclick=()=>{drawPersonal();$('personal-panel').showModal()};
-$('personal-panel').addEventListener('click',e=>{const d=e.target.dataset;if(d.show!==undefined){$('personal-panel').close();document.body.classList.remove('full');$('all').textContent='看全部';select(+d.show,{scroll:true,open:true})}if(d.unfav!==undefined){toggleFav(stores[+d.unfav]);drawPersonal()}if(d.removeMeal!==undefined){history.splice(+d.removeMeal,1);persistPersonal();drawPersonal()}});
+$('personal-panel').addEventListener('click',e=>{const d=e.target.dataset;if(d.clearPlan!==undefined){planned=null;store.set('foodmap-planned',null);drawPersonal();drawDetail();return;}if(d.show!==undefined){$('personal-panel').close();document.body.classList.remove('full');$('all').textContent='看全部';select(+d.show,{scroll:true,open:true})}if(d.unfav!==undefined){toggleFav(stores[+d.unfav]);drawPersonal()}if(d.removeMeal!==undefined){history.splice(+d.removeMeal,1);persistPersonal();drawPersonal()}});
 /* ---------- 6. 操作 ---------- */
 $('group').innerHTML = '<option value="">全部類型</option>' + Object.keys(GROUPS).map(g => `<option>${g}</option>`).join('');
 const setBudget = v => { budget = v; store.set('foodmap-budget', v); render() };
@@ -446,7 +451,7 @@ $('dice').addEventListener('click', showSmart);
 $('all').addEventListener('click', () => { $('all').textContent = document.body.classList.toggle('full') ? '看地圖' : '看全部' });
 $('list').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c || e.target.closest('a')) return;
-  select(+c.dataset.id, { open: !phone() || !!e.target.closest('[data-more]') || document.body.classList.contains('full') });
+  select(+c.dataset.id, { open: true });
 });
 $('list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('card')) select(+e.target.dataset.id, { open:true }) });
 let st;
@@ -465,6 +470,7 @@ $('wrap').addEventListener('click', e => {
   if (a === 'close') { open = false; drawDetail() }
   if (a === 'dice') dice();
   if (a === 'favorite' && stores[sel]) toggleFav(stores[sel]);
+  if (a === 'choose' && stores[sel]) {planned=keyOf(stores[sel]);store.set('foodmap-planned',planned);drawDetail();}
   if (a === 'meal' && stores[sel]) {logMeal(stores[sel]); const b=$('detail').querySelector('[data-act=meal]');b.textContent='已記錄';b.disabled=true;}
   if (a === 'edit') openEdit();
   if (a === 'cancel') { placing = null; openEdit() }

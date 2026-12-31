@@ -5,8 +5,11 @@ const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.p
 await p.goto('http://127.0.0.1:8000/');await p.locator('.card').first().waitFor();
 assert.equal(await p.locator('.card').count(),37);
 await p.locator('#dice').click();await p.locator('#smart-real').uncheck();await p.locator('#smart-form button[type=submit]').click();
-await p.locator('#detail').waitFor();await p.locator('[data-act=favorite]').click();await p.locator('[data-act=meal]').click();
-await p.locator('[data-act=close]').click();await p.locator('#personal').click();assert.equal(await p.locator('#favorites-list .personal-row').count(),1);assert.equal(await p.locator('#history-list .personal-row').count(),1);
+await p.locator('#detail').waitFor();
+const href=await p.locator('#detail .place-link').getAttribute('href');const maps=new URL(href);assert.equal(maps.hostname,'www.google.com');assert.equal(maps.pathname,'/maps/search/');assert.equal(maps.searchParams.get('api'),'1');assert.ok(maps.searchParams.get('query').includes('台中市'));
+await p.locator('[data-act=choose]').click();await p.locator('[data-act=choose][aria-pressed=true]').waitFor();
+await p.locator('[data-act=favorite]').click();await p.locator('[data-act=meal]').click();
+await p.locator('[data-act=close]').click();await p.locator('#personal').click();assert.equal(await p.locator('#planned-list .place-link').count(),1);assert.equal(await p.locator('#planned-list .place-link').getAttribute('href'),href);await p.locator('[data-clear-plan]').click();assert.equal(await p.locator('#planned-list .place-link').count(),0);assert.equal(await p.locator('#favorites-list .personal-row').count(),1);assert.equal(await p.locator('#history-list .personal-row').count(),1);
 await p.locator('#personal-panel [data-dialog-close]').click();
 await p.locator('#openEdit').click();const row=p.locator('#rows .row').first();await row.locator('summary').click();await row.locator('[data-k=menu]').fill('測試餐點 | 100');await row.locator('[data-k=menu]').blur();await row.locator('[data-k=hours]').fill('1 | 11:00-14:00');await row.locator('[data-k=hours]').blur();
 await p.locator('#closeEdit').click();await p.locator('#q').fill('林記飯館');await p.locator('.card').first().waitFor();
