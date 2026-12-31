@@ -17,7 +17,7 @@ function category(type=''){
 }
 const labels=['台式飯食','麵食','火鍋麻辣','日式料理','異國料理','牛排鐵板','健康素食','水餃','日式咖哩'];
 function daily(rows,at=Date.now()){
- const list=rows.filter(s=>s.price!=null).slice().sort((a,b)=>key(a).localeCompare(key(b)));
+ const list=rows.filter(s=>s.price!=null&&!['同類參考','品牌參考','歷史存檔'].includes(s.source)).slice().sort((a,b)=>key(a).localeCompare(key(b)));
  let hash=0;for(const ch of dateKey(at))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
  return list.length?list[hash%list.length]:null;
 }
