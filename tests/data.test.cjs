@@ -7,3 +7,15 @@ test('recommendation honors real-only, budget, preferences, history and no repet
 const campus=require('../campus.js');
 test('campus stats use Taipei month, snapshot price, unknown value, unique explored stores',()=>{const a={name:'A',addr:'1',type:'滷肉飯',price:160},b={name:'B',addr:'2',type:'拉麵',price:null};const at=Date.parse('2026-12-31T16:01:00Z');const h=[{key:campus.key(a),at,price:80,type:a.type,demo:true},{key:campus.key(a),at,price:90,type:a.type},{key:campus.key(b),at,price:null,type:b.type},{key:campus.key(a),at:at-120000,price:100}];const s=campus.stats([a,b],h,at);assert.equal(s.total,170);assert.equal(s.average,85);assert.equal(s.meals,3);assert.equal(s.missing,1);assert.equal(s.estimated,1);assert.equal(s.explored,2);assert.equal(s.types['台式飯食'],2)});
 test('daily recommendation is deterministic and skips unknown prices; selection sample has unique stores',()=>{const a={name:'A',addr:'1',price:80},b={name:'B',addr:'2',price:null};assert.equal(campus.daily([a,b],0),a);assert.equal(campus.daily([b],0),null);assert.deepEqual(campus.sample([a,b],8,()=>0.9),[a,b]);assert.equal(campus.category('義大利麵'),4)});
+
+const prices=require('../price-research.js'), fs=require('node:fs');
+test('published price references match original stores; no fabricated fallback prices',()=>{
+ const csv=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8').match(/const CSV = `([\s\S]+?)`;/)[1];
+ const stores=csv.split('\n').map(l=>l.split(','));
+ const known=stores.map(([name,addr])=>prices.find(name,addr)).filter(r=>r.price!==null);
+ assert.equal(stores.length,37);assert.equal(known.length,19);
+ assert.equal(prices.records.length,known.length);
+ for(const r of known){assert.equal(r.date,'2026-12-31');assert.ok(r.priceBasis);assert.equal(new URL(r.priceURL).protocol,'https:');assert.equal(r.price,r.menu[0].price);assert.ok(r.menu.every(m=>m.price>0));assert.notEqual(r.source,'示範')}
+ const r=prices.find('四點半炒麵','新興路25號之2');assert.equal(r.price,65);assert.equal(r.menu.find(m=>m.name==='炒麵（小）').price,40);
+ assert.equal(prices.find('四點半炒麵','其他分店').price,null);assert.equal(prices.find('炒飯英雄東海店','新興路38-7號').price,null);
+});
