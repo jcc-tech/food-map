@@ -31,7 +31,6 @@ header input{max-width:340px;margin-left:auto}
 #bar button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 #custom{width:112px}#group{width:auto}
 
-#demo{background:#fdeedd;color:#5a3508;font-size:14px;font-weight:700;padding:6px 16px}
 .tag{font-size:13px;font-weight:700;color:#8a4d0c;background:#fdeedd;border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
 main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
 #side{display:flex;flex-direction:column;min-height:0;background:#fff;border-right:1px solid var(--line)}
@@ -131,7 +130,6 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
   <input id="custom" type="number" inputmode="numeric" min="1" max="3000" placeholder="自訂金額" aria-label="自訂每人預算">
   <select id="group" aria-label="餐點類型"></select>
 </div>
-<div id="demo" hidden>示範資料：標「示範」的價格和位置是模擬的，不是店家實際資訊。</div>
 <main>
   <section id="side" aria-label="店家列表">
     <div id="sum"><span id="count" aria-live="polite"></span><button id="all">看全部</button></div>
@@ -364,7 +362,6 @@ const render = () => {
   $('hero-total').textContent=stores.length;$('hero-match').textContent=budget?ok.length:rows.length;
   $('count').textContent = budget ? `$${budget} 以內・${ok.length} 家` : `共 ${rows.length} 家店`;
   document.querySelectorAll('#bar [data-b]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.b === budget));
-  $('demo').hidden = !stores.some(s => fake(s) || s.demo);
   drawPins(rows); drawDetail(); drawTip();
 };
 const drawTip = () => {
