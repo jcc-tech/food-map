@@ -3,9 +3,15 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict');
 for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const p=await b.newPage({viewport,reducedMotion:"reduce"});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8000/')?r.continue():r.abort());
 await p.goto('http://127.0.0.1:8000/');await p.locator('.card').first().waitFor();
-assert.equal(await p.locator('.card').count(),37);
-assert.equal(await p.locator('.card .price').count(),37);
+assert.equal(await p.locator('.card').count(),44);
+assert.equal(await p.locator('.card .price').count(),44);
 assert.equal(await p.locator('.card .none').count(),0);
+await p.locator('#group').selectOption('飲料咖啡');assert.equal(await p.locator('.card').count(),7);
+await p.locator('#q').fill('麻古茶坊');
+if(viewport.width<760)await p.locator('.card [data-more]').first().click();else await p.locator('.card').first().click();
+assert.match(await p.locator('#detail').innerText(),/單杯飲品參考價/);assert.match(await p.locator('#detail').innerText(),/NT\$40/);
+assert.doesNotMatch(await p.locator('#detail').innerText(),/尚未確認|學生優惠|資料最後確認|營業時間待確認/);assert.equal(await p.locator('#detail .price-source').count(),1);
+await p.locator('[data-act=close]').click();await p.locator('#q').fill('');await p.locator('#group').selectOption('');
 await p.locator('#q').fill('呷弁当');
 if(viewport.width<760)await p.locator('.card [data-more]').first().click();else await p.locator('.card').first().click();
 assert.match(await p.locator('#detail').innerText(),/非本店售價/);
@@ -20,7 +26,7 @@ assert.match(await p.locator('#detail').innerText(),/外送價，內用可能不
 assert.equal(new URL(await p.locator('#detail .price-source').getAttribute('href')).protocol,'https:');
 await p.locator('[data-act=close]').click();await p.locator('#q').fill('');
 
-assert.equal(await p.locator('#demo').count(),0);assert.equal(await p.locator('.card .category-photo').count(),37);
+assert.equal(await p.locator('#demo').count(),0);assert.equal(await p.locator('.card .category-photo').count(),44);
 await p.locator('#view-cards').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('full')),true);
 await p.locator('#view-list').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('list-mode')),true);
 await p.locator('#view-map').click();await p.locator('.hero-dots [data-slide="1"]').click();assert.match(await p.locator('#hero-title').innerText(),/熱麵/);
@@ -35,16 +41,22 @@ const href=await p.locator('#detail .place-link').getAttribute('href');const map
 await p.locator('[data-act=choose]').click();await p.locator('[data-act=choose][aria-pressed=true]').waitFor();
 await p.locator('[data-act=favorite]').click();await p.locator('[data-act=meal]').click();
 await p.locator('[data-act=close]').click();await p.locator('#personal').click();assert.equal(await p.locator('#planned-list .place-link').count(),1);assert.equal(await p.locator('#planned-list .place-link').getAttribute('href'),href);await p.locator('[data-clear-plan]').click();assert.equal(await p.locator('#planned-list .place-link').count(),0);assert.equal(await p.locator('#favorites-list .personal-row').count(),1);assert.equal(await p.locator('#history-list .personal-row').count(),1);
-await p.locator('#personal-dashboard').click();await p.locator('#dashboard-panel').waitFor();assert.match(await p.locator('#dashboard-content').innerText(),/1 \/ 37/);assert.match(await p.locator('#dashboard-content').innerText(),/已解鎖/);await p.locator('#dashboard-panel [data-dialog-close]').click();
+await p.locator('#personal-dashboard').click();await p.locator('#dashboard-panel').waitFor();assert.match(await p.locator('#dashboard-content').innerText(),/1 \/ 44/);assert.match(await p.locator('#dashboard-content').innerText(),/已解鎖/);await p.locator('#dashboard-panel [data-dialog-close]').click();
 await p.locator('#openEdit').click();const row=p.locator('#rows .row').first();await row.locator('summary').click();await row.locator('[data-k=menu]').fill('測試餐點 | 100');await row.locator('[data-k=menu]').blur();await row.locator('[data-k=hours]').fill('1 | 11:00-14:00');await row.locator('[data-k=hours]').blur();
 await p.locator('#closeEdit').click();await p.locator('#q').fill('林記飯館');await p.locator('.card').first().waitFor();
 if(viewport.width<760)await p.locator('.card [data-more]').first().click();else await p.locator('.card').first().click();
 assert.match(await p.locator('#detail').innerText(),/測試餐點/);
 await p.locator('[data-act=close]').click();await p.locator('#community').click();await p.locator('#demo-name').waitFor();await p.locator('#demo-name').fill('測試成員');await p.locator('#demo-role').selectOption('member');await p.locator('#cloud-auth button[type=submit]').click();
-await p.locator('#cloud-member').waitFor();await p.locator('#new-name').fill('展示測試店');await p.locator('#new-addr').fill('測試路');await p.locator('#new-type').fill('便當');await p.locator('#cloud-submit button').click();await p.locator('#cloud-submissions summary').filter({hasText:'展示測試店'}).waitFor();
-await p.locator('#room-title').fill('今天吃什麼');await p.locator('#room-options').selectOption(['0','1']);await p.locator('#room-form button').click();await p.locator('[data-vote="0"]').click();await p.locator('[data-vote="0"][aria-pressed=true]').waitFor();
+await p.locator('#cloud-member').waitFor();
+await p.locator('#social-store').selectOption({label:'林記飯館'});await p.locator('#social-text').fill('今天的測試心得');await p.locator('#social-form button[type=submit]').click();await p.locator('.social-post').filter({hasText:'今天的測試心得'}).waitFor();
+await p.locator('[data-like]').click();await p.locator('[data-like][aria-pressed=true]').waitFor();await p.locator('.post-reply input').fill('測試留言');await p.locator('.post-reply button').click();await p.locator('.post-comments').getByText('測試留言',{exact:false}).waitFor();
+await p.locator('#new-name').fill('展示測試店');await p.locator('#new-addr').fill('測試路');await p.locator('#new-type').fill('便當');await p.locator('#cloud-submit button').click();await p.locator('#cloud-submissions summary').filter({hasText:'展示測試店'}).waitFor();
+await p.locator('#room-title').fill('今天吃什麼');await p.locator('[data-room-chip="0"]').click();await p.locator('[data-room-chip="1"]').click();assert.match(await p.locator('#room-count').innerText(),/已選 2/);await p.locator('#room-form button[type=submit]').click();await p.locator('[data-vote="0"]').click();await p.locator('[data-vote="0"][aria-pressed=true]').waitFor();
 await p.locator('#cloud-logout').click();await p.locator('#demo-name').fill('測試管理員');await p.locator('#demo-role').selectOption('admin');await p.locator('#cloud-auth button[type=submit]').click();await p.locator('#cloud-submissions summary').filter({hasText:'展示測試店'}).click();p.once('dialog',d=>d.accept());await p.locator('[data-approve="true"]').click();await p.locator('#cloud-submissions summary').filter({hasText:'已通過'}).waitFor();
-await p.locator('[data-vote="1"]').click();await p.locator('[data-vote="1"][aria-pressed=true]').waitFor();
+await p.locator('[data-vote="1"]').click();await p.locator('[data-vote="1"][aria-pressed=true]').waitFor();assert.equal(await p.locator('#room-summary strong').innerText(),'2');await p.locator('#room-unvote').click();await p.locator('#room-unvote').waitFor({state:'hidden'});assert.equal(await p.locator('#room-summary strong').innerText(),'1');await p.locator('[data-vote="1"]').click();await p.locator('[data-vote="1"][aria-pressed=true]').waitFor();
+await p.locator('[data-like]').click();await p.locator('[data-like][aria-pressed=true]').waitFor();assert.match(await p.locator('[data-like]').innerText(),/2/);
 await p.locator('#community-panel [data-dialog-close]').click();await p.locator('#rank-open').click();assert.ok(await p.locator('.rank-row').count()>=2);await p.locator('#rank-panel [data-dialog-close]').click();await p.locator('#theme').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('dark')),true);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);await p.close();console.log('PASS',viewport);
-}}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+}
+const motion=await b.newPage({viewport:{width:1024,height:768},reducedMotion:'no-preference'});await motion.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8000/')?r.continue():r.abort());await motion.goto('http://127.0.0.1:8000/');await motion.locator('.card').first().waitFor();await motion.locator('#theme').click();assert.ok(await motion.locator('#theme').evaluate(e=>e.getAnimations().length>0));await motion.close();console.log('PASS motion feedback');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
 
